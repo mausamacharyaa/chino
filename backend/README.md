@@ -53,5 +53,13 @@ Pop-Location
 
 The existing Flutter entry point and platform projects are retained. Starter
 feature directories are under `lib\core`, `lib\features`, and `lib\shared`.
-Run `flutter pub get`, `flutter analyze`, and `flutter test` from the repository
-root to verify the client remains healthy.
+The client uses Dio to call `/health`; Flutter web development is configured
+for `http://localhost:5000` and `http://127.0.0.1:5000`. Run the web app with
+`flutter run -d chrome --web-port 5000` so the browser origin matches the
+backend CORS allowlist. Extend that allowlist deliberately when adding new
+frontend origins or write APIs.
+
+The client can set `API_BASE_URL` at build/run time. Android Emulator uses
+`http://10.0.2.2:8000`; desktop, web, and iOS Simulator default to
+`http://127.0.0.1:8000`. Release builds should use HTTPS rather than Android's
+debug-only cleartext allowance.

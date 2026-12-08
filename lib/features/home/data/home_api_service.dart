@@ -23,7 +23,9 @@ class HomeApiService {
       final response = await _dio.get<Map<String, dynamic>>('/health');
       final data = response.data;
       if (data == null) {
-        throw const FormatException('Backend returned an empty health response.');
+        throw const FormatException(
+          'Backend returned an empty health response.',
+        );
       }
       return BackendHealth.fromJson(data);
     } on DioException catch (error) {
@@ -32,7 +34,9 @@ class HomeApiService {
         statusCode: error.response?.statusCode,
       );
     } on FormatException {
-      throw const HomeApiException('The server returned invalid health information.');
+      throw const HomeApiException(
+        'The server returned invalid health information.',
+      );
     }
   }
 

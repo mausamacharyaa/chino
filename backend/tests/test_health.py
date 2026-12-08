@@ -32,6 +32,28 @@ def test_health_reports_database_and_storage_status() -> None:
     assert body["available_bytes"] >= 0
 
 
+def test_health_allows_configured_flutter_web_origin() -> None:
+    async def get_preflight_response() -> httpx.Response:
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(
+            transport=transport,
+            base_url="http://testserver",
+        ) as client:
+            return await client.options(
+                "/health",
+                headers={
+                    "Origin": "http://localhost:5000",
+                    "Access-Control-Request-Method": "GET",
+                    "Access-Control-Request-Headers": "Accept",
+                },
+            )
+
+    response = asyncio.run(get_preflight_response())
+
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == "http://localhost:5000"
+
+
 def test_health_returns_sanitized_unavailable_response_when_database_fails(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

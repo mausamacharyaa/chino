@@ -1,11 +1,17 @@
 import 'package:flutter/material.dart';
 
+import 'features/home/data/backend_health.dart';
+import 'features/home/data/home_api_service.dart';
+import 'features/home/data/home_repository.dart';
+
 void main() {
   runApp(const MyApp());
 }
 
 class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+  const MyApp({super.key, this.healthRepository});
+
+  final HomeRepository? healthRepository;
 
   @override
   Widget build(BuildContext context) {
@@ -28,20 +34,17 @@ class MyApp extends StatelessWidget {
           outlineVariant: Color(0xFFE5E8EF),
         ),
         scaffoldBackgroundColor: Colors.white,
-        textTheme: const TextTheme(
-          headlineMedium: TextStyle(
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.5,
-          ),
-        ),
+        textTheme: const TextTheme(headlineMedium: TextStyle(fontWeight: FontWeight.w700, letterSpacing: -0.5)),
       ),
-      home: const HomeDashboard(),
+      home: HomeDashboard(healthRepository: healthRepository),
     );
   }
 }
 
 class HomeDashboard extends StatefulWidget {
-  const HomeDashboard({super.key});
+  const HomeDashboard({super.key, this.healthRepository});
+
+  final HomeRepository? healthRepository;
 
   @override
   State<HomeDashboard> createState() => _HomeDashboardState();
@@ -49,13 +52,16 @@ class HomeDashboard extends StatefulWidget {
 
 class _HomeDashboardState extends State<HomeDashboard> {
   int _selectedIndex = 0;
+  late final HomeRepository _healthRepository;
+  late Future<BackendHealth> _healthFuture;
 
-  final _recentItems = const [
-    _MediaItem('Summer', Icons.photo_library_outlined, Color(0xFFE5CDA8)),
-    _MediaItem('Documents', Icons.description_outlined, Color(0xFFC9D7C4)),
-    _MediaItem('Family', Icons.family_restroom_outlined, Color(0xFFD9D0E8)),
-    _MediaItem('Projects', Icons.folder_outlined, Color(0xFFC7DCE1)),
-  ];
+  @override
+  void initState() {
+    super.initState();
+    _healthRepository =
+        widget.healthRepository ?? ApiHomeRepository(HomeApiService());
+    _healthFuture = _healthRepository.getHealth();
+  }
 
   void _showAction(String label) {
     ScaffoldMessenger.of(context).showSnackBar(
@@ -74,7 +80,15 @@ class _HomeDashboardState extends State<HomeDashboard> {
         child: IndexedStack(
           index: _selectedIndex,
           children: [
-            _buildHomePage(context),
+            FutureBuilder<BackendHealth>(
+              future: _healthFuture,
+              builder: (context, snapshot) => _buildHomePage(
+                context,
+                health: snapshot.data,
+                isLoading: snapshot.connectionState == ConnectionState.waiting,
+                error: snapshot.error,
+              ),
+            ),
             const _GalleryPage(),
             const _AlbumsPage(),
             const _ProfilePage(),
@@ -93,11 +107,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
           setState(() => _selectedIndex = index);
         },
         destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home_rounded),
-            label: 'Home',
-          ),
+          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: 'Home'),
           NavigationDestination(
             icon: Icon(Icons.grid_view_outlined),
             selectedIcon: Icon(Icons.grid_view_rounded),
@@ -119,12 +129,21 @@ class _HomeDashboardState extends State<HomeDashboard> {
   }
 
   void _openUpload() {
-    Navigator.of(
-      context,
-    ).push(MaterialPageRoute<void>(builder: (context) => const _UploadPage()));
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (context) => const _UploadPage()));
   }
 
-  Widget _buildHomePage(BuildContext context) {
+  void _retryHealth() {
+    setState(() {
+      _healthFuture = _healthRepository.getHealth();
+    });
+  }
+
+  Widget _buildHomePage(
+    BuildContext context, {
+    required BackendHealth? health,
+    required bool isLoading,
+    required Object? error,
+  }) {
     final colorScheme = Theme.of(context).colorScheme;
 
     return CustomScrollView(
@@ -140,15 +159,12 @@ class _HomeDashboardState extends State<HomeDashboard> {
                     children: [
                       Text(
                         'TogetherCloud',
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(fontWeight: FontWeight.w800),
+                        style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Welcome back, Alex',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                        ),
+                        'Your personal cloud storage',
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: colorScheme.onSurfaceVariant),
                       ),
                     ],
                   ),
@@ -164,10 +180,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
                   backgroundColor: colorScheme.secondary,
                   child: const Text(
                     'A',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w700,
-                    ),
+                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
                   ),
                 ),
               ],
@@ -180,28 +193,24 @@ class _HomeDashboardState extends State<HomeDashboard> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'Good morning',
-                  style: Theme.of(context).textTheme.headlineMedium,
-                ),
+                Text('Good morning', style: Theme.of(context).textTheme.headlineMedium),
                 const SizedBox(height: 18),
-                const _StorageCard(),
+                _StorageCard(
+                  health: health,
+                  isLoading: isLoading,
+                  error: error,
+                  onRetry: _retryHealth,
+                ),
                 const SizedBox(height: 24),
                 Text(
                   'Quick actions',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 12),
                 Row(
                   children: [
                     Expanded(
-                      child: _QuickAction(
-                        icon: Icons.upload_rounded,
-                        label: 'Upload',
-                        onTap: _openUpload,
-                      ),
+                      child: _QuickAction(icon: Icons.upload_rounded, label: 'Upload', onTap: _openUpload),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
@@ -227,32 +236,23 @@ class _HomeDashboardState extends State<HomeDashboard> {
                     Expanded(
                       child: Text(
                         'Recent',
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(fontWeight: FontWeight.w700),
+                        style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
                       ),
                     ),
-                    TextButton(
-                      onPressed: () => setState(() => _selectedIndex = 1),
-                      child: const Text('View all'),
-                    ),
+                    TextButton(onPressed: () => setState(() => _selectedIndex = 1), child: const Text('View all')),
                   ],
                 ),
               ],
             ),
           ),
         ),
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 100),
-          sliver: SliverGrid(
-            delegate: SliverChildBuilderDelegate(
-              (context, index) => _RecentCard(item: _recentItems[index]),
-              childCount: _recentItems.length,
-            ),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              crossAxisSpacing: 12,
-              mainAxisSpacing: 12,
-              childAspectRatio: 1.05,
+        const SliverToBoxAdapter(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(20, 8, 20, 100),
+            child: _EmptyState(
+              icon: Icons.photo_library_outlined,
+              title: 'No recent media',
+              message: 'Your uploaded files will appear here.',
             ),
           ),
         ),
@@ -276,26 +276,18 @@ class _UploadPage extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                Icons.cloud_upload_outlined,
-                size: 64,
-                color: colorScheme.primary,
-              ),
+              Icon(Icons.cloud_upload_outlined, size: 64, color: colorScheme.primary),
               const SizedBox(height: 20),
               Text(
                 'Upload to your own storage',
                 textAlign: TextAlign.center,
-                style: Theme.of(
-                  context,
-                ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 8),
               Text(
                 'File selection and transfer will be connected after the local storage API is ready.',
                 textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
-                ),
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: colorScheme.onSurfaceVariant),
               ),
             ],
           ),
@@ -362,19 +354,13 @@ class _AlbumsPage extends StatelessWidget {
             elevation: 0,
             color: album.color,
             child: ListTile(
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 8,
-              ),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               leading: CircleAvatar(
                 backgroundColor: Colors.white,
                 foregroundColor: Theme.of(context).colorScheme.primary,
                 child: Icon(album.icon),
               ),
-              title: Text(
-                album.title,
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
+              title: Text(album.title, style: const TextStyle(fontWeight: FontWeight.w700)),
               subtitle: Text('${12 + index * 5} items'),
               trailing: const Icon(Icons.chevron_right_rounded),
             ),
@@ -404,48 +390,23 @@ class _ProfilePage extends StatelessWidget {
             backgroundColor: colorScheme.secondary,
             child: const Text(
               'A',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 30,
-                fontWeight: FontWeight.w700,
-              ),
+              style: TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w700),
             ),
           ),
           const SizedBox(height: 14),
-          Text(
-            'Alex Morgan',
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
+          Text('Alex Morgan', textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 4),
           Text(
             'alex@example.com',
             textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: colorScheme.onSurfaceVariant,
-            ),
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: colorScheme.onSurfaceVariant),
           ),
           const SizedBox(height: 28),
-          const _ProfileOption(
-            icon: Icons.person_outline_rounded,
-            title: 'Account details',
-          ),
-          const _ProfileOption(
-            icon: Icons.cloud_outlined,
-            title: 'Storage and plan',
-          ),
-          const _ProfileOption(
-            icon: Icons.notifications_none_rounded,
-            title: 'Notifications',
-          ),
-          const _ProfileOption(
-            icon: Icons.settings_outlined,
-            title: 'Settings',
-          ),
-          const _ProfileOption(
-            icon: Icons.help_outline_rounded,
-            title: 'Help and support',
-          ),
+          const _ProfileOption(icon: Icons.person_outline_rounded, title: 'Account details'),
+          const _ProfileOption(icon: Icons.cloud_outlined, title: 'Storage and plan'),
+          const _ProfileOption(icon: Icons.notifications_none_rounded, title: 'Notifications'),
+          const _ProfileOption(icon: Icons.settings_outlined, title: 'Settings'),
+          const _ProfileOption(icon: Icons.help_outline_rounded, title: 'Help and support'),
         ],
       ),
     );
@@ -453,11 +414,7 @@ class _ProfilePage extends StatelessWidget {
 }
 
 class _PageScaffold extends StatelessWidget {
-  const _PageScaffold({
-    required this.title,
-    required this.subtitle,
-    required this.child,
-  });
+  const _PageScaffold({required this.title, required this.subtitle, required this.child});
 
   final String title;
   final String subtitle;
@@ -511,10 +468,7 @@ class _StorageCard extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: colorScheme.primary,
-        borderRadius: BorderRadius.circular(20),
-      ),
+      decoration: BoxDecoration(color: colorScheme.primary, borderRadius: BorderRadius.circular(20)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -523,10 +477,9 @@ class _StorageCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   'Cloud storage',
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    color: colorScheme.onPrimary,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleSmall?.copyWith(color: colorScheme.onPrimary, fontWeight: FontWeight.w700),
                 ),
               ),
               Icon(Icons.cloud_outlined, color: colorScheme.onPrimary),
@@ -535,17 +488,16 @@ class _StorageCard extends StatelessWidget {
           const SizedBox(height: 14),
           Text(
             '12.8 GB',
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-              color: colorScheme.onPrimary,
-              fontWeight: FontWeight.w800,
-            ),
+            style: Theme.of(
+              context,
+            ).textTheme.headlineSmall?.copyWith(color: colorScheme.onPrimary, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 2),
           Text(
             'of 20 GB used',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: colorScheme.onPrimary.withValues(alpha: 0.78),
-            ),
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: colorScheme.onPrimary.withValues(alpha: 0.78)),
           ),
           const SizedBox(height: 14),
           ClipRRect(
@@ -564,11 +516,7 @@ class _StorageCard extends StatelessWidget {
 }
 
 class _QuickAction extends StatelessWidget {
-  const _QuickAction({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
+  const _QuickAction({required this.icon, required this.label, required this.onTap});
 
   final IconData icon;
   final String label;
@@ -598,9 +546,7 @@ class _QuickAction extends StatelessWidget {
               Text(
                 label,
                 textAlign: TextAlign.center,
-                style: Theme.of(
-                  context,
-                ).textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w700),
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w700),
               ),
             ],
           ),
@@ -627,24 +573,13 @@ class _RecentCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: item.color,
-        borderRadius: BorderRadius.circular(18),
-      ),
+      decoration: BoxDecoration(color: item.color, borderRadius: BorderRadius.circular(18)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Align(
-            alignment: Alignment.topRight,
-            child: Icon(item.icon, size: 28),
-          ),
+          Align(alignment: Alignment.topRight, child: Icon(item.icon, size: 28)),
           const Spacer(),
-          Text(
-            item.title,
-            style: Theme.of(
-              context,
-            ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
-          ),
+          Text(item.title, style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
         ],
       ),
     );

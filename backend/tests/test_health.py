@@ -1,4 +1,5 @@
 import asyncio
+from typing import Self
 
 import httpx
 import pytest
@@ -35,7 +36,7 @@ def test_health_returns_sanitized_unavailable_response_when_database_fails(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     class FailedConnection:
-        def __enter__(self) -> FailedConnection:
+        def __enter__(self) -> Self:
             raise SQLAlchemyError("sqlite:///private/path/database.db")
 
         def __exit__(self, *args: object) -> None:
@@ -53,10 +54,13 @@ def test_health_returns_sanitized_unavailable_response_when_database_fails(
 def test_health_returns_sanitized_unavailable_response_when_storage_fails(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    def fail_storage_probe() -> int:
+        raise OSError("E:\\private\\media")
+
     monkeypatch.setattr(
         health.local_storage,
         "available_bytes",
-        lambda: (_ for _ in ()).throw(OSError("E:\\private\\media")),
+        fail_storage_probe,
     )
 
     response = _get_health_response()

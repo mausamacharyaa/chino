@@ -36,6 +36,8 @@ backend\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --hos
 
 Check `http://127.0.0.1:8000/health`. A healthy response reports database and
 storage status plus available disk bytes; it does not reveal the storage path.
+If either dependency health probe fails, the endpoint responds with HTTP 503
+and a generic message, while the failure details remain in the server logs.
 The host is bound to loopback by default. Remote access should be configured
 through Tailscale in a later phase, not by exposing this port publicly.
 

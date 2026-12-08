@@ -1,11 +1,14 @@
 import asyncio
 
 import httpx
+import pytest
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.main import app
+from app.api.routes import health
 
 
-def test_health_reports_database_and_storage_status() -> None:
+def _get_health_response() -> httpx.Response:
     async def get_health_response() -> httpx.Response:
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(
@@ -14,7 +17,11 @@ def test_health_reports_database_and_storage_status() -> None:
         ) as client:
             return await client.get("/health")
 
-    response = asyncio.run(get_health_response())
+    return asyncio.run(get_health_response())
+
+
+def test_health_reports_database_and_storage_status() -> None:
+    response = _get_health_response()
 
     assert response.status_code == 200
     body = response.json()
@@ -22,3 +29,38 @@ def test_health_reports_database_and_storage_status() -> None:
     assert body["database"] == "ok"
     assert body["storage"] == "ok"
     assert body["available_bytes"] >= 0
+
+
+def test_health_returns_sanitized_unavailable_response_when_database_fails(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class FailedConnection:
+        def __enter__(self) -> FailedConnection:
+            raise SQLAlchemyError("sqlite:///private/path/database.db")
+
+        def __exit__(self, *args: object) -> None:
+            return None
+
+    monkeypatch.setattr(health.engine, "connect", lambda: FailedConnection())
+
+    response = _get_health_response()
+
+    assert response.status_code == 503
+    assert response.json() == {"detail": "Service temporarily unavailable."}
+    assert "private/path" not in response.text
+
+
+def test_health_returns_sanitized_unavailable_response_when_storage_fails(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        health.local_storage,
+        "available_bytes",
+        lambda: (_ for _ in ()).throw(OSError("E:\\private\\media")),
+    )
+
+    response = _get_health_response()
+
+    assert response.status_code == 503
+    assert response.json() == {"detail": "Service temporarily unavailable."}
+    assert "private" not in response.text

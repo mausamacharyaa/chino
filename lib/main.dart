@@ -300,30 +300,15 @@ class _UploadPage extends StatelessWidget {
 class _GalleryPage extends StatelessWidget {
   const _GalleryPage();
 
-  static const _photos = [
-    _MediaItem('Mountain trip', Icons.landscape_rounded, Color(0xFFFFE3EE)),
-    _MediaItem('City lights', Icons.location_city_rounded, Color(0xFFE8EAF6)),
-    _MediaItem('Weekend', Icons.weekend_rounded, Color(0xFFFFE8D9)),
-    _MediaItem('Garden', Icons.local_florist_rounded, Color(0xFFE2F1E8)),
-    _MediaItem('Favorites', Icons.favorite_rounded, Color(0xFFFFE0E7)),
-    _MediaItem('More photos', Icons.photo_outlined, Color(0xFFE3EDF5)),
-  ];
-
   @override
   Widget build(BuildContext context) {
     return _PageScaffold(
       title: 'Gallery',
-      subtitle: 'Your photos and memories',
-      child: GridView.builder(
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-        itemCount: _photos.length,
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 2,
-          crossAxisSpacing: 12,
-          mainAxisSpacing: 12,
-          childAspectRatio: 1.05,
-        ),
-        itemBuilder: (context, index) => _RecentCard(item: _photos[index]),
+      subtitle: 'Your stored media',
+      child: const _EmptyState(
+        icon: Icons.photo_library_outlined,
+        title: 'No media yet',
+        message: 'Files stored on your server will appear here.',
       ),
     );
   }
@@ -332,40 +317,15 @@ class _GalleryPage extends StatelessWidget {
 class _AlbumsPage extends StatelessWidget {
   const _AlbumsPage();
 
-  static const _albums = [
-    _MediaItem('Summer', Icons.wb_sunny_outlined, Color(0xFFFFE3EE)),
-    _MediaItem('Family', Icons.family_restroom_outlined, Color(0xFFE8EAF6)),
-    _MediaItem('Travel', Icons.flight_takeoff_rounded, Color(0xFFE2F1E8)),
-    _MediaItem('Projects', Icons.folder_outlined, Color(0xFFFFE8D9)),
-  ];
-
   @override
   Widget build(BuildContext context) {
     return _PageScaffold(
       title: 'Albums',
-      subtitle: 'Collections for every moment',
-      child: ListView.separated(
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-        itemCount: _albums.length,
-        separatorBuilder: (context, index) => const SizedBox(height: 12),
-        itemBuilder: (context, index) {
-          final album = _albums[index];
-          return Card(
-            elevation: 0,
-            color: album.color,
-            child: ListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              leading: CircleAvatar(
-                backgroundColor: Colors.white,
-                foregroundColor: Theme.of(context).colorScheme.primary,
-                child: Icon(album.icon),
-              ),
-              title: Text(album.title, style: const TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: Text('${12 + index * 5} items'),
-              trailing: const Icon(Icons.chevron_right_rounded),
-            ),
-          );
-        },
+      subtitle: 'Organize your media',
+      child: const _EmptyState(
+        icon: Icons.collections_bookmark_outlined,
+        title: 'No albums yet',
+        message: 'Albums will appear here when album support is connected.',
       ),
     );
   }
@@ -388,16 +348,13 @@ class _ProfilePage extends StatelessWidget {
           CircleAvatar(
             radius: 42,
             backgroundColor: colorScheme.secondary,
-            child: const Text(
-              'A',
-              style: TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w700),
-            ),
+            child: const Icon(Icons.person_outline_rounded, color: Colors.white, size: 38),
           ),
           const SizedBox(height: 14),
-          Text('Alex Morgan', textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleLarge),
+          Text('Your account', textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 4),
           Text(
-            'alex@example.com',
+            'Account details will appear here when sign-in is available.',
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: colorScheme.onSurfaceVariant),
           ),
@@ -408,6 +365,47 @@ class _ProfilePage extends StatelessWidget {
           const _ProfileOption(icon: Icons.settings_outlined, title: 'Settings'),
           const _ProfileOption(icon: Icons.help_outline_rounded, title: 'Help and support'),
         ],
+      ),
+    );
+  }
+}
+
+class _EmptyState extends StatelessWidget {
+  const _EmptyState({
+    required this.icon,
+    required this.title,
+    required this.message,
+  });
+
+  final IconData icon;
+  final String title;
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 48, color: colorScheme.primary),
+            const SizedBox(height: 14),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: colorScheme.onSurfaceVariant),
+            ),
+          ],
+        ),
       ),
     );
   }

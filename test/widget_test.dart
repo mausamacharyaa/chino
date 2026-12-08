@@ -1,30 +1,69 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/material.dart';
 
 import 'package:chino/main.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
+  testWidgets('Home dashboard renders its key sections', (
+    WidgetTester tester,
+  ) async {
     await tester.pumpWidget(const MyApp());
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    expect(find.text('TogetherCloud'), findsOneWidget);
+    expect(find.text('Good morning'), findsOneWidget);
+    expect(find.text('Cloud storage'), findsOneWidget);
+    expect(find.text('Quick actions'), findsOneWidget);
+    expect(find.text('Recent'), findsOneWidget);
+  });
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
+  testWidgets('Gallery, Albums, and Profile open without a popup', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const MyApp());
+
+    await tester.tap(find.byIcon(Icons.grid_view_outlined));
     await tester.pump();
+    expect(find.text('Your photos and memories'), findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.collections_bookmark_outlined));
+    await tester.pump();
+    expect(find.text('Collections for every moment'), findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
+
+    await tester.tap(find.byIcon(Icons.person_outline_rounded));
+    await tester.pump();
+    expect(find.text('Manage your account'), findsOneWidget);
+    expect(find.text('Alex Morgan'), findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
+  });
+
+  testWidgets('Central upload button opens the upload screen and returns', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const MyApp());
+
+    await tester.tap(find.byIcon(Icons.person_outline_rounded));
+    await tester.pump();
+    expect(find.byTooltip('Upload'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Upload'));
+    await tester.pumpAndSettle();
+    expect(find.text('Upload to your own storage'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.arrow_back));
+    await tester.pumpAndSettle();
+    expect(find.text('Manage your account'), findsOneWidget);
+  });
+
+  testWidgets('App uses the requested navy, white, and hot pink palette', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const MyApp());
+
+    final theme = Theme.of(tester.element(find.byType(HomeDashboard)));
+    expect(theme.colorScheme.primary, const Color(0xFFFF2D7A));
+    expect(theme.colorScheme.secondary, const Color(0xFF14213D));
+    expect(theme.scaffoldBackgroundColor, Colors.white);
   });
 }

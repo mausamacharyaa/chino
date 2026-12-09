@@ -75,7 +75,7 @@ class RecentMediaState extends State<RecentMedia> {
     }
 
     return SizedBox(
-      height: 174,
+      height: 190,
       child: ListView.separated(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
         scrollDirection: Axis.horizontal,

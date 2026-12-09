@@ -42,6 +42,24 @@ void main() {
     expect(find.text('No recent media'), findsOneWidget);
   });
 
+  testWidgets('Recent media cards fit without a layout overflow', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final mediaApi = _FakeMediaApiService()
+      ..items.add(_mediaItem(id: '1'.padLeft(32, '0'), filename: 'a-long-photo-filename.jpg'));
+
+    await tester.pumpWidget(_testApp(mediaApiService: mediaApi));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('a-long-photo-filename.jpg'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('The sign-in screen does not expose public account registration', (WidgetTester tester) async {
     await tester.pumpWidget(_testApp(authController: _FakeAuthController(isAuthenticated: false)));
     await tester.pumpAndSettle();

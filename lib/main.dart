@@ -43,8 +43,7 @@ class MyApp extends StatefulWidget {
 }
 
 class _MyAppState extends State<MyApp> {
-  late final AuthController _authController =
-      widget.authController ?? AuthSessionController();
+  late final AuthController _authController = widget.authController ?? AuthSessionController();
   late Future<void> _initialization = _authController.initialize();
 
   @override
@@ -68,12 +67,7 @@ class _MyAppState extends State<MyApp> {
           outlineVariant: Color(0xFFE5E8EF),
         ),
         scaffoldBackgroundColor: Colors.white,
-        textTheme: const TextTheme(
-          headlineMedium: TextStyle(
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.5,
-          ),
-        ),
+        textTheme: const TextTheme(headlineMedium: TextStyle(fontWeight: FontWeight.w700, letterSpacing: -0.5)),
       ),
       home: FutureBuilder<void>(
         future: _initialization,
@@ -83,15 +77,11 @@ class _MyAppState extends State<MyApp> {
               message: snapshot.error is AuthApiException
                   ? snapshot.error.toString()
                   : 'Could not load saved sign-in information.',
-              onRetry: () => setState(
-                () => _initialization = _authController.initialize(),
-              ),
+              onRetry: () => setState(() => _initialization = _authController.initialize()),
             );
           }
           if (snapshot.connectionState != ConnectionState.done) {
-            return const Scaffold(
-              body: Center(child: CircularProgressIndicator()),
-            );
+            return const Scaffold(body: Center(child: CircularProgressIndicator()));
           }
           return AnimatedBuilder(
             animation: _authController,
@@ -115,10 +105,7 @@ class _MyAppState extends State<MyApp> {
 }
 
 class _AuthInitializationError extends StatelessWidget {
-  const _AuthInitializationError({
-    required this.message,
-    required this.onRetry,
-  });
+  const _AuthInitializationError({required this.message, required this.onRetry});
 
   final String message;
   final VoidCallback onRetry;
@@ -178,27 +165,18 @@ class _HomeDashboardState extends State<HomeDashboard> {
   @override
   void initState() {
     super.initState();
-    _healthRepository =
-        widget.healthRepository ??
-        ApiHomeRepository(HomeApiService(dio: widget.authController?.dio));
-    _mediaApiService =
-        widget.mediaApiService ??
-        MediaApiService(dio: widget.authController?.dio);
+    _healthRepository = widget.healthRepository ?? ApiHomeRepository(HomeApiService(dio: widget.authController?.dio));
+    _mediaApiService = widget.mediaApiService ?? MediaApiService(dio: widget.authController?.dio);
     _healthFuture = _healthRepository.getHealth();
   }
 
   void _showMessage(String message, {SnackBarAction? action}) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        behavior: SnackBarBehavior.floating,
-        action: action,
-      ),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message), behavior: SnackBarBehavior.floating, action: action));
   }
 
-  Future<XFile?> _pickCameraImage() =>
-      ImagePicker().pickImage(source: ImageSource.camera);
+  Future<XFile?> _pickCameraImage() => ImagePicker().pickImage(source: ImageSource.camera);
 
   Future<void> _captureAndUploadPhoto() async {
     if (_isCapturingPhoto) return;
@@ -220,6 +198,9 @@ class _HomeDashboardState extends State<HomeDashboard> {
     } on UnsupportedError {
       if (!mounted) return;
       _showMessage('Camera capture is not supported on this device.');
+    } on MissingPluginException {
+      if (!mounted) return;
+      _showMessage('Camera capture is not available on this device.');
     } finally {
       if (mounted) setState(() => _isCapturingPhoto = false);
     }
@@ -236,9 +217,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
         onSendProgress: (sent, total) {
           if (!mounted) return;
           setState(() {
-            _cameraUploadProgress = total > 0
-                ? (sent / total).clamp(0, 1).toDouble()
-                : 0;
+            _cameraUploadProgress = total > 0 ? (sent / total).clamp(0, 1).toDouble() : 0;
           });
         },
       );
@@ -249,10 +228,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
       if (!mounted) return;
       _showMessage(
         'Photo captured, but upload failed: ${error.message}',
-        action: SnackBarAction(
-          label: 'Retry',
-          onPressed: () => _uploadCapturedPhoto(photo),
-        ),
+        action: SnackBarAction(label: 'Retry', onPressed: () => _uploadCapturedPhoto(photo)),
       );
     } on PlatformException catch (error) {
       if (!mounted) return;
@@ -271,11 +247,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
   }
 
   void _openNotifications() {
-    Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (context) => const NotificationsPage(),
-      ),
-    );
+    Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (context) => const NotificationsPage()));
   }
 
   @override
@@ -296,11 +268,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
             ),
             GalleryPage(key: _galleryKey, mediaApiService: _mediaApiService),
             AlbumsPage(mediaApiService: _mediaApiService),
-            _ProfilePage(
-              key: _profileKey,
-              authController: widget.authController,
-              healthRepository: _healthRepository,
-            ),
+            _ProfilePage(key: _profileKey, authController: widget.authController, healthRepository: _healthRepository),
           ],
         ),
       ),
@@ -317,11 +285,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
           if (index == 3) _profileKey.currentState?.refreshAccount();
         },
         destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home_rounded),
-            label: 'Home',
-          ),
+          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: 'Home'),
           NavigationDestination(
             icon: Icon(Icons.grid_view_outlined),
             selectedIcon: Icon(Icons.grid_view_rounded),
@@ -387,15 +351,12 @@ class _HomeDashboardState extends State<HomeDashboard> {
                     children: [
                       Text(
                         'TogetherCloud',
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(fontWeight: FontWeight.w800),
+                        style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
                       ),
                       const SizedBox(height: 4),
                       Text(
                         'Your shared cloud storage',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                        ),
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: colorScheme.onSurfaceVariant),
                       ),
                     ],
                   ),
@@ -409,10 +370,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
                 CircleAvatar(
                   radius: 19,
                   backgroundColor: colorScheme.secondary,
-                  child: const Icon(
-                    Icons.person_outline_rounded,
-                    color: Colors.white,
-                  ),
+                  child: const Icon(Icons.account_circle_outlined, color: Colors.white),
                 ),
               ],
             ),
@@ -424,33 +382,19 @@ class _HomeDashboardState extends State<HomeDashboard> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'Good morning',
-                  style: Theme.of(context).textTheme.headlineMedium,
-                ),
+                Text('Good morning', style: Theme.of(context).textTheme.headlineMedium),
                 const SizedBox(height: 18),
-                _StorageCard(
-                  health: health,
-                  isLoading: isLoading,
-                  error: error,
-                  onRetry: _retryHealth,
-                ),
+                _StorageCard(health: health, isLoading: isLoading, error: error, onRetry: _retryHealth),
                 const SizedBox(height: 24),
                 Text(
                   'Quick actions',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 12),
                 Row(
                   children: [
                     Expanded(
-                      child: _QuickAction(
-                        icon: Icons.upload_rounded,
-                        label: 'Upload',
-                        onTap: _openUpload,
-                      ),
+                      child: _QuickAction(icon: Icons.upload_rounded, label: 'Upload', onTap: _openUpload),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
@@ -478,14 +422,10 @@ class _HomeDashboardState extends State<HomeDashboard> {
                     Expanded(
                       child: Text(
                         'Recent',
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(fontWeight: FontWeight.w700),
+                        style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
                       ),
                     ),
-                    TextButton(
-                      onPressed: () => setState(() => _selectedIndex = 1),
-                      child: const Text('View all'),
-                    ),
+                    TextButton(onPressed: () => setState(() => _selectedIndex = 1), child: const Text('View all')),
                   ],
                 ),
               ],
@@ -493,10 +433,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
           ),
         ),
         SliverToBoxAdapter(
-          child: RecentMedia(
-            key: _recentMediaKey,
-            mediaApiService: _mediaApiService,
-          ),
+          child: RecentMedia(key: _recentMediaKey, mediaApiService: _mediaApiService),
         ),
       ],
     );
@@ -504,11 +441,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
 }
 
 class _ProfilePage extends StatefulWidget {
-  const _ProfilePage({
-    super.key,
-    required this.authController,
-    required this.healthRepository,
-  });
+  const _ProfilePage({super.key, required this.authController, required this.healthRepository});
 
   final AuthController? authController;
   final HomeRepository healthRepository;
@@ -539,9 +472,7 @@ class _ProfilePageState extends State<_ProfilePage> {
       _isLoadingAccount = true;
     });
     try {
-      final account = await AuthApiService(
-        dio: controller.dio,
-      ).getCurrentUser();
+      final account = await AuthApiService(dio: controller.dio).getCurrentUser();
       if (!mounted) return null;
       setState(() => _account = account);
       return account;
@@ -559,9 +490,7 @@ class _ProfilePageState extends State<_ProfilePage> {
     if (!mounted) return;
     if (account == null) {
       final message = _accountError ?? 'Could not load account information.';
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(message)));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
       return;
     }
     await showDialog<void>(
@@ -579,12 +508,7 @@ class _ProfilePageState extends State<_ProfilePage> {
             SelectableText(account.id),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Close'),
-          ),
-        ],
+        actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close'))],
       ),
     );
   }
@@ -600,10 +524,7 @@ class _ProfilePageState extends State<_ProfilePage> {
             future: statusFuture,
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting) {
-                return const SizedBox(
-                  height: 64,
-                  child: Center(child: CircularProgressIndicator()),
-                );
+                return const SizedBox(height: 64, child: Center(child: CircularProgressIndicator()));
               }
               if (snapshot.hasError) {
                 return Text(
@@ -625,15 +546,10 @@ class _ProfilePageState extends State<_ProfilePage> {
           ),
           actions: [
             TextButton(
-              onPressed: () => setDialogState(
-                () => statusFuture = widget.healthRepository.getHealth(),
-              ),
+              onPressed: () => setDialogState(() => statusFuture = widget.healthRepository.getHealth()),
               child: const Text('Retry'),
             ),
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Close'),
-            ),
+            TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close')),
           ],
         ),
       ),
@@ -659,14 +575,8 @@ class _ProfilePageState extends State<_ProfilePage> {
         title: const Text('Sign out?'),
         content: const Text('You will need your account password to sign in again.'),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Sign out'),
-          ),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Sign out')),
         ],
       ),
     );
@@ -677,9 +587,7 @@ class _ProfilePageState extends State<_ProfilePage> {
       await widget.authController!.logout();
     } on AuthApiException catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(error.message)));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
       }
     } finally {
       if (mounted) setState(() => _isLoggingOut = false);
@@ -687,17 +595,11 @@ class _ProfilePageState extends State<_ProfilePage> {
   }
 
   void _openNotifications() {
-    Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (context) => const NotificationsPage(),
-      ),
-    );
+    Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (context) => const NotificationsPage()));
   }
 
   void _openSettings() {
-    Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(builder: (context) => const SettingsPage()),
-    );
+    Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (context) => const SettingsPage()));
   }
 
   Future<void> _showHelp() async {
@@ -710,12 +612,7 @@ class _ProfilePageState extends State<_ProfilePage> {
           'accounts. If the server is unavailable, start the FastAPI backend '
           'and check the configured server address in Settings.',
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Close'),
-          ),
-        ],
+        actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close'))],
       ),
     );
   }
@@ -734,26 +631,15 @@ class _ProfilePageState extends State<_ProfilePage> {
           CircleAvatar(
             radius: 42,
             backgroundColor: colorScheme.secondary,
-            child: const Icon(
-              Icons.person_outline_rounded,
-              color: Colors.white,
-              size: 38,
-            ),
+            child: const Icon(Icons.person_outline_rounded, color: Colors.white, size: 38),
           ),
           const SizedBox(height: 14),
           if (_isLoadingAccount)
             const Center(
-              child: Padding(
-                padding: EdgeInsets.all(8),
-                child: CircularProgressIndicator(),
-              ),
+              child: Padding(padding: EdgeInsets.all(8), child: CircularProgressIndicator()),
             )
           else if (_account != null)
-            Text(
-              _account!.email,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleLarge,
-            )
+            Text(_account!.email, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleLarge)
           else
             Column(
               children: [
@@ -762,19 +648,14 @@ class _ProfilePageState extends State<_ProfilePage> {
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.bodyMedium,
                 ),
-                TextButton(
-                  onPressed: refreshAccount,
-                  child: const Text('Load account information'),
-                ),
+                TextButton(onPressed: refreshAccount, child: const Text('Load account information')),
               ],
             ),
           const SizedBox(height: 4),
           Text(
             'You both share this gallery and its albums.',
             textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: colorScheme.onSurfaceVariant,
-            ),
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: colorScheme.onSurfaceVariant),
           ),
           const SizedBox(height: 28),
           _ProfileOption(
@@ -783,35 +664,16 @@ class _ProfilePageState extends State<_ProfilePage> {
             isLoading: _isLoadingAccount,
             onTap: _isLoadingAccount ? null : _showAccountDetails,
           ),
-          _ProfileOption(
-            icon: Icons.cloud_outlined,
-            title: 'Server storage',
-            onTap: _showStorageDetails,
-          ),
-          _ProfileOption(
-            icon: Icons.notifications_none_rounded,
-            title: 'Notifications',
-            onTap: _openNotifications,
-          ),
-          _ProfileOption(
-            icon: Icons.settings_outlined,
-            title: 'Settings',
-            onTap: _openSettings,
-          ),
-          _ProfileOption(
-            icon: Icons.help_outline_rounded,
-            title: 'Help and support',
-            onTap: _showHelp,
-          ),
+          _ProfileOption(icon: Icons.cloud_outlined, title: 'Server storage', onTap: _showStorageDetails),
+          _ProfileOption(icon: Icons.notifications_none_rounded, title: 'Notifications', onTap: _openNotifications),
+          _ProfileOption(icon: Icons.settings_outlined, title: 'Settings', onTap: _openSettings),
+          _ProfileOption(icon: Icons.help_outline_rounded, title: 'Help and support', onTap: _showHelp),
           if (widget.authController != null) ...[
             const SizedBox(height: 20),
             OutlinedButton.icon(
               onPressed: _isLoggingOut ? null : _confirmSignOut,
               icon: _isLoggingOut
-                  ? const SizedBox.square(
-                      dimension: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
+                  ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
                   : const Icon(Icons.logout_rounded),
               label: Text(_isLoggingOut ? 'Signing out…' : 'Sign out'),
             ),
@@ -823,11 +685,7 @@ class _ProfilePageState extends State<_ProfilePage> {
 }
 
 class _PageScaffold extends StatelessWidget {
-  const _PageScaffold({
-    required this.title,
-    required this.subtitle,
-    required this.child,
-  });
+  const _PageScaffold({required this.title, required this.subtitle, required this.child});
 
   final String title;
   final String subtitle;
@@ -856,12 +714,7 @@ class _PageScaffold extends StatelessWidget {
 }
 
 class _ProfileOption extends StatelessWidget {
-  const _ProfileOption({
-    required this.icon,
-    required this.title,
-    required this.onTap,
-    this.isLoading = false,
-  });
+  const _ProfileOption({required this.icon, required this.title, required this.onTap, this.isLoading = false});
 
   final IconData icon;
   final String title;
@@ -874,10 +727,7 @@ class _ProfileOption extends StatelessWidget {
       leading: Icon(icon, color: Theme.of(context).colorScheme.primary),
       title: Text(title),
       trailing: isLoading
-          ? const SizedBox.square(
-              dimension: 20,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
+          ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
           : const Icon(Icons.chevron_right_rounded),
       onTap: onTap,
     );
@@ -885,12 +735,7 @@ class _ProfileOption extends StatelessWidget {
 }
 
 class _StorageCard extends StatelessWidget {
-  const _StorageCard({
-    required this.health,
-    required this.isLoading,
-    required this.error,
-    required this.onRetry,
-  });
+  const _StorageCard({required this.health, required this.isLoading, required this.error, required this.onRetry});
 
   final BackendHealth? health;
   final bool isLoading;
@@ -903,10 +748,7 @@ class _StorageCard extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: colorScheme.primary,
-        borderRadius: BorderRadius.circular(20),
-      ),
+      decoration: BoxDecoration(color: colorScheme.primary, borderRadius: BorderRadius.circular(20)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -915,10 +757,9 @@ class _StorageCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   'Cloud storage',
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    color: colorScheme.onPrimary,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleSmall?.copyWith(color: colorScheme.onPrimary, fontWeight: FontWeight.w700),
                 ),
               ),
               Icon(Icons.cloud_outlined, color: colorScheme.onPrimary),
@@ -928,9 +769,7 @@ class _StorageCard extends StatelessWidget {
           if (isLoading) ...[
             Text(
               'Checking server storage…',
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(color: colorScheme.onPrimary),
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: colorScheme.onPrimary),
             ),
             const SizedBox(height: 12),
             LinearProgressIndicator(
@@ -941,57 +780,41 @@ class _StorageCard extends StatelessWidget {
           ] else if (error != null) ...[
             Text(
               'Storage information unavailable',
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                color: colorScheme.onPrimary,
-                fontWeight: FontWeight.w700,
-              ),
+              style: Theme.of(
+                context,
+              ).textTheme.titleSmall?.copyWith(color: colorScheme.onPrimary, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 4),
             Text(
-              error is HomeApiException
-                  ? error.toString()
-                  : 'Unable to load server storage information.',
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: colorScheme.onPrimary),
+              error is HomeApiException ? error.toString() : 'Unable to load server storage information.',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: colorScheme.onPrimary),
             ),
             TextButton.icon(
               onPressed: onRetry,
-              style: TextButton.styleFrom(
-                foregroundColor: colorScheme.onPrimary,
-              ),
+              style: TextButton.styleFrom(foregroundColor: colorScheme.onPrimary),
               icon: const Icon(Icons.refresh_rounded),
               label: const Text('Retry'),
             ),
           ] else if (health != null) ...[
             Text(
               _formatAvailableBytes(health!.availableBytes),
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                color: colorScheme.onPrimary,
-                fontWeight: FontWeight.w800,
-              ),
+              style: Theme.of(
+                context,
+              ).textTheme.headlineSmall?.copyWith(color: colorScheme.onPrimary, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 2),
             Text(
               'available on your server',
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: colorScheme.onPrimary),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: colorScheme.onPrimary),
             ),
             const SizedBox(height: 12),
             Row(
               children: [
-                Icon(
-                  Icons.check_circle_outline_rounded,
-                  size: 16,
-                  color: colorScheme.onPrimary,
-                ),
+                Icon(Icons.check_circle_outline_rounded, size: 16, color: colorScheme.onPrimary),
                 const SizedBox(width: 6),
                 Text(
                   'Server, database and storage connected',
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: colorScheme.onPrimary,
-                  ),
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(color: colorScheme.onPrimary),
                 ),
               ],
             ),
@@ -1052,10 +875,7 @@ class _QuickAction extends StatelessWidget {
               if (isLoading)
                 SizedBox.square(
                   dimension: 22,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    value: progress > 0 ? progress : null,
-                  ),
+                  child: CircularProgressIndicator(strokeWidth: 2, value: progress > 0 ? progress : null),
                 )
               else
                 Icon(icon, color: colorScheme.primary),
@@ -1063,13 +883,11 @@ class _QuickAction extends StatelessWidget {
               Text(
                 isLoading
                     ? progress > 0
-                        ? 'Uploading ${(progress * 100).round()}%'
-                        : 'Opening camera…'
+                          ? 'Uploading ${(progress * 100).round()}%'
+                          : 'Opening camera…'
                     : label,
                 textAlign: TextAlign.center,
-                style: Theme.of(
-                  context,
-                ).textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w700),
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w700),
               ),
             ],
           ),

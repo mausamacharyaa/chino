@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
 
 import '../data/media_api_service.dart';
@@ -68,6 +69,18 @@ class _MediaViewerPageState extends State<MediaViewerPage> {
         _videoError = error;
         _isLoadingVideo = false;
       });
+    }
+  }
+
+  Future<void> _toggleVideo(VideoPlayerController controller) async {
+    try {
+      if (controller.value.isPlaying) {
+        await controller.pause();
+      } else {
+        await controller.play();
+      }
+    } on PlatformException catch (error) {
+      if (mounted) setState(() => _videoError = error);
     }
   }
 
@@ -151,13 +164,7 @@ class _MediaViewerPageState extends State<MediaViewerPage> {
           builder: (context, value, child) => IconButton(
             tooltip: value.isPlaying ? 'Pause' : 'Play',
             iconSize: 44,
-            onPressed: () {
-              if (value.isPlaying) {
-                unawaited(controller.pause());
-              } else {
-                unawaited(controller.play());
-              }
-            },
+            onPressed: () => unawaited(_toggleVideo(controller)),
             icon: Icon(
               value.isPlaying
                   ? Icons.pause_circle_filled_rounded

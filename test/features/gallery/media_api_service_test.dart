@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:chino/features/gallery/data/album.dart';
@@ -68,33 +69,42 @@ void main() {
       26,
       10,
     ]);
-    final adapter = _StubAdapter((options, requestStream) async {
-      expect(options.method, 'POST');
-      expect(options.path, '/media/upload');
-      final body = BytesBuilder();
-      await for (final chunk in requestStream!) {
-        body.add(chunk);
-      }
-      expect(
-        utf8.decode(body.takeBytes(), allowMalformed: true),
-        contains('filename="camera.png"'),
-      );
-      return ResponseBody.fromString(
-        _mediaJson(),
-        201,
-        headers: {
-          Headers.contentTypeHeader: ['application/json'],
-        },
-      );
-    });
-    final dio = Dio(BaseOptions(baseUrl: 'http://test.local'))
-      ..httpClientAdapter = adapter;
+    final directory = await Directory.systemTemp.createTemp(
+      'togethercloud-camera-upload-',
+    );
+    try {
+      final path = '${directory.path}${Platform.pathSeparator}camera.png';
+      await File(path).writeAsBytes(png);
+      final adapter = _StubAdapter((options, requestStream) async {
+        expect(options.method, 'POST');
+        expect(options.path, '/media/upload');
+        final body = BytesBuilder();
+        await for (final chunk in requestStream!) {
+          body.add(chunk);
+        }
+        expect(
+          utf8.decode(body.takeBytes(), allowMalformed: true),
+          contains('filename="camera.png"'),
+        );
+        return ResponseBody.fromString(
+          _mediaJson(filename: 'camera.png'),
+          201,
+          headers: {
+            Headers.contentTypeHeader: ['application/json'],
+          },
+        );
+      });
+      final dio = Dio(BaseOptions(baseUrl: 'http://test.local'))
+        ..httpClientAdapter = adapter;
 
-    final uploaded = await MediaApiService(
-      dio: dio,
-    ).uploadCapturedPhoto(XFile.fromData(png, name: 'camera.png'));
+      final uploaded = await MediaApiService(
+        dio: dio,
+      ).uploadCapturedPhoto(XFile(path));
 
-    expect(uploaded.filename, 'sample.png');
+      expect(uploaded.filename, 'camera.png');
+    } finally {
+      await directory.delete(recursive: true);
+    }
   });
 
   test('loads and updates shared albums and their media', () async {
@@ -154,8 +164,8 @@ String _albumJson() =>
     '{"id":"album-id","name":"Shared","media_count":1,'
     '"created_at":"2026-12-09T00:00:00","updated_at":"2026-12-09T00:00:00"}';
 
-String _mediaJson() =>
-    '{"id":"media-id","filename":"sample.png","media_type":"image",'
+String _mediaJson({String filename = 'sample.png'}) =>
+    '{"id":"media-id","filename":"$filename","media_type":"image",'
     '"content_type":"image/png","size_bytes":8,'
     '"created_at":"2026-12-09T00:00:00","uploader_email":"first@example.com"}';
 

@@ -20,6 +20,7 @@ class GalleryPageState extends State<GalleryPage> {
 
   final _scrollController = ScrollController();
   final List<MediaItem> _media = [];
+  final Set<String> _activeMediaActions = {};
   int _offset = 0;
   bool _isLoading = true;
   bool _isLoadingMore = false;
@@ -113,17 +114,28 @@ class GalleryPageState extends State<GalleryPage> {
   }
 
   Future<void> _download(MediaItem item) async {
+    if (!_activeMediaActions.add(item.id)) return;
+    setState(() {});
     try {
       final destination = await widget.mediaApiService.downloadMedia(item);
-      if (!mounted || destination == null) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Saved ${item.filename}')));
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            destination == null
+                ? 'Download cancelled.'
+                : 'Saved ${item.filename}',
+          ),
+        ),
+      );
     } on MediaApiException catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(error.message)));
+    } finally {
+      _activeMediaActions.remove(item.id);
+      if (mounted) setState(() {});
     }
   }
 
@@ -148,6 +160,8 @@ class GalleryPageState extends State<GalleryPage> {
       ),
     );
     if (confirmed != true) return;
+    if (!_activeMediaActions.add(item.id)) return;
+    setState(() {});
     try {
       await widget.mediaApiService.deleteMedia(item.id);
       if (!mounted) return;
@@ -160,6 +174,9 @@ class GalleryPageState extends State<GalleryPage> {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(error.message)));
+    } finally {
+      _activeMediaActions.remove(item.id);
+      if (mounted) setState(() {});
     }
   }
 
@@ -279,26 +296,33 @@ class GalleryPageState extends State<GalleryPage> {
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                             ),
-                            trailing: PopupMenuButton<String>(
-                              tooltip: 'Media actions',
-                              onSelected: (action) {
-                                if (action == 'download') {
-                                  unawaited(_download(item));
-                                } else {
-                                  unawaited(_delete(item));
-                                }
-                              },
-                              itemBuilder: (context) => const [
-                                PopupMenuItem(
-                                  value: 'download',
-                                  child: Text('Download original'),
-                                ),
-                                PopupMenuItem(
-                                  value: 'delete',
-                                  child: Text('Delete'),
-                                ),
-                              ],
-                            ),
+                            trailing: _activeMediaActions.contains(item.id)
+                                ? const SizedBox.square(
+                                    dimension: 24,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : PopupMenuButton<String>(
+                                    tooltip: 'Media actions',
+                                    onSelected: (action) {
+                                      if (action == 'download') {
+                                        unawaited(_download(item));
+                                      } else {
+                                        unawaited(_delete(item));
+                                      }
+                                    },
+                                    itemBuilder: (context) => const [
+                                      PopupMenuItem(
+                                        value: 'download',
+                                        child: Text('Download original'),
+                                      ),
+                                      PopupMenuItem(
+                                        value: 'delete',
+                                        child: Text('Delete'),
+                                      ),
+                                    ],
+                                  ),
                           ),
                           const Divider(height: 1),
                         ],

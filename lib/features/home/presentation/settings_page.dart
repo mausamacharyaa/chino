@@ -7,11 +7,21 @@ class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
 
   Future<void> _copyServerAddress(BuildContext context) async {
-    await Clipboard.setData(ClipboardData(text: apiBaseUrl));
+    try {
+      await Clipboard.setData(ClipboardData(text: apiBaseUrl));
+    } on PlatformException {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not copy the server address.')));
+      return;
+    } on MissingPluginException {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Copying is not supported on this device.')));
+      return;
+    }
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Server address copied.')),
-    );
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Server address copied.')));
   }
 
   @override

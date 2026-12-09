@@ -15,23 +15,14 @@ class NotificationsPage extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                Icons.notifications_none_rounded,
-                size: 52,
-                color: colorScheme.primary,
-              ),
+              Icon(Icons.notifications_none_rounded, size: 52, color: colorScheme.primary),
               const SizedBox(height: 16),
-              Text(
-                'No notifications yet',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
+              Text('No notifications yet', style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 8),
               Text(
                 'TogetherCloud notifications are not available yet.',
                 textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
-                ),
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: colorScheme.onSurfaceVariant),
               ),
             ],
           ),

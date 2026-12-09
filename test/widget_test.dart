@@ -26,9 +26,7 @@ class _FakeHomeRepository implements HomeRepository {
 }
 
 void main() {
-  testWidgets('Home dashboard renders live storage and empty recent media', (
-    WidgetTester tester,
-  ) async {
+  testWidgets('Home dashboard renders live storage and empty recent media', (WidgetTester tester) async {
     await tester.pumpWidget(_testApp());
     await tester.pumpAndSettle();
 
@@ -39,41 +37,24 @@ void main() {
     expect(find.text('12.8 GB'), findsNothing);
     expect(find.text('Quick actions'), findsOneWidget);
     expect(find.text('Recent'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('No recent media'),
-      300,
-      scrollable: find.byType(Scrollable).first,
-    );
+    await tester.scrollUntilVisible(find.text('No recent media'), 300, scrollable: find.byType(Scrollable).first);
     expect(find.text('No recent media'), findsOneWidget);
   });
 
-  testWidgets(
-    'The sign-in screen does not expose public account registration',
-    (WidgetTester tester) async {
-      await tester.pumpWidget(
-        _testApp(authController: _FakeAuthController(isAuthenticated: false)),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('Sign in to TogetherCloud'), findsOneWidget);
-      expect(find.textContaining('Create an account'), findsNothing);
-      await tester.enterText(
-        find.byType(TextFormField).first,
-        'new@example.com',
-      );
-      await tester.enterText(
-        find.byType(TextFormField).last,
-        'a-strong-password-123',
-      );
-      await tester.tap(find.text('Sign in'));
-      await tester.pumpAndSettle();
+  testWidgets('The sign-in screen does not expose public account registration', (WidgetTester tester) async {
+    await tester.pumpWidget(_testApp(authController: _FakeAuthController(isAuthenticated: false)));
+    await tester.pumpAndSettle();
+    expect(find.text('Sign in to TogetherCloud'), findsOneWidget);
+    expect(find.textContaining('Create an account'), findsNothing);
+    await tester.enterText(find.byType(TextFormField).first, 'new@example.com');
+    await tester.enterText(find.byType(TextFormField).last, 'a-strong-password-123');
+    await tester.tap(find.text('Sign in'));
+    await tester.pumpAndSettle();
 
-      expect(find.text('Good morning'), findsOneWidget);
-    },
-  );
+    expect(find.text('Good morning'), findsOneWidget);
+  });
 
-  testWidgets('Gallery, Albums, and Profile open without a popup', (
-    WidgetTester tester,
-  ) async {
+  testWidgets('Gallery, Albums, and Profile open without a popup', (WidgetTester tester) async {
     await tester.pumpWidget(_testApp());
     await tester.pumpAndSettle();
 
@@ -94,12 +75,10 @@ void main() {
     expect(find.byType(SnackBar), findsNothing);
   });
 
-  testWidgets('Profile actions load real account and settings information', (
-    WidgetTester tester,
-  ) async {
+  testWidgets('Profile actions load real account and settings information', (WidgetTester tester) async {
     await tester.pumpWidget(_testApp());
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.person_outline_rounded));
+    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Profile')));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Account details'));
@@ -119,13 +98,11 @@ void main() {
     await tester.tap(find.text('Notifications'));
     await tester.pumpAndSettle();
     expect(find.text('No notifications yet'), findsOneWidget);
-    expect(
-      find.text('TogetherCloud notifications are not available yet.'),
-      findsOneWidget,
-    );
+    expect(find.text('TogetherCloud notifications are not available yet.'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.text('Settings'));
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
     expect(find.text('Server address'), findsOneWidget);
@@ -137,18 +114,21 @@ void main() {
 
     await tester.tap(find.text('Help and support'));
     await tester.pumpAndSettle();
-    expect(find.text('TogetherCloud access is limited to the two locally '
+    expect(
+      find.text(
+        'TogetherCloud access is limited to the two locally '
         'provisioned accounts. If the server is unavailable, start the FastAPI '
-        'backend and check the configured server address in Settings.'), findsOneWidget);
+        'backend and check the configured server address in Settings.',
+      ),
+      findsOneWidget,
+    );
   });
 
-  testWidgets('Profile sign out requires confirmation and returns to sign in', (
-    WidgetTester tester,
-  ) async {
+  testWidgets('Profile sign out requires confirmation and returns to sign in', (WidgetTester tester) async {
     final authController = _FakeAuthController();
     await tester.pumpWidget(_testApp(authController: authController));
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.person_outline_rounded));
+    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Profile')));
     await tester.pumpAndSettle();
 
     await tester.ensureVisible(find.text('Sign out'));
@@ -162,9 +142,7 @@ void main() {
     expect(find.text('Sign in to TogetherCloud'), findsOneWidget);
   });
 
-  testWidgets('Home notification bell opens the truthful empty state', (
-    WidgetTester tester,
-  ) async {
+  testWidgets('Home notification bell opens the truthful empty state', (WidgetTester tester) async {
     await tester.pumpWidget(_testApp());
     await tester.pumpAndSettle();
 
@@ -174,9 +152,7 @@ void main() {
     expect(find.textContaining('not available yet'), findsOneWidget);
   });
 
-  testWidgets('Albums can be created, renamed, and filled with shared media', (
-    WidgetTester tester,
-  ) async {
+  testWidgets('Albums can be created, renamed, and filled with shared media', (WidgetTester tester) async {
     final mediaApi = _FakeMediaApiService()
       ..items.addAll([
         _mediaItem(id: '4'.padLeft(32, '0'), filename: 'photo-one.jpg'),
@@ -194,8 +170,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Weekend'), findsOneWidget);
 
+    await tester.ensureVisible(find.text('Weekend'));
     await tester.tap(find.text('Weekend'));
     await tester.pumpAndSettle();
+    expect(find.text('This album is empty'), findsOneWidget);
     await tester.tap(find.byTooltip('Add or remove media'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('photo-one.jpg'));
@@ -217,9 +195,7 @@ void main() {
     expect(mediaApi.albums.single.name, 'Trip');
   });
 
-  testWidgets('Central upload button opens the upload screen and returns', (
-    WidgetTester tester,
-  ) async {
+  testWidgets('Central upload button opens the upload screen and returns', (WidgetTester tester) async {
     await tester.pumpWidget(_testApp());
     await tester.pumpAndSettle();
 
@@ -236,9 +212,7 @@ void main() {
     expect(find.text('Manage your account'), findsOneWidget);
   });
 
-  testWidgets('App uses the requested navy, white, and hot pink palette', (
-    WidgetTester tester,
-  ) async {
+  testWidgets('App uses the requested navy, white, and hot pink palette', (WidgetTester tester) async {
     await tester.pumpWidget(_testApp());
     await tester.pumpAndSettle();
 
@@ -248,54 +222,40 @@ void main() {
     expect(theme.scaffoldBackgroundColor, Colors.white);
   });
 
-  testWidgets(
-    'Upload selects multiple files, retries failures, and refreshes Gallery',
-    (WidgetTester tester) async {
-      final mediaApi = _FakeMediaApiService(failuresRemaining: 1);
-      await tester.pumpWidget(
-        _testApp(
-          mediaApiService: mediaApi,
-          mediaPicker: () async => [
-            _TestPlatformFile('first.mp4'),
-            _TestPlatformFile('second.mp4'),
-          ],
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.byTooltip('Upload'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Select photos and videos'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Upload selected files'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Server unavailable for this test.'), findsOneWidget);
-      expect(mediaApi.uploadedFilenames, ['second.mp4']);
-      await tester.tap(find.byTooltip('Retry upload'));
-      await tester.pumpAndSettle();
-      expect(mediaApi.uploadedFilenames, ['second.mp4', 'first.mp4']);
-
-      await tester.tap(find.byIcon(Icons.arrow_back));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byIcon(Icons.grid_view_outlined));
-      await tester.pumpAndSettle();
-      expect(find.text('first.mp4'), findsOneWidget);
-      expect(find.text('second.mp4'), findsOneWidget);
-    },
-  );
-
-  testWidgets('Camera action captures and uploads a photo directly', (
-    WidgetTester tester,
-  ) async {
-    final mediaApi = _FakeMediaApiService();
+  testWidgets('Upload selects multiple files, retries failures, and refreshes Gallery', (WidgetTester tester) async {
+    final mediaApi = _FakeMediaApiService(failuresRemaining: 1);
     await tester.pumpWidget(
       _testApp(
         mediaApiService: mediaApi,
-        cameraImagePicker: () async =>
-            XFile.fromData(Uint8List.fromList([1, 2, 3]), name: 'camera.jpg'),
+        mediaPicker: () async => [_TestPlatformFile('first.mp4'), _TestPlatformFile('second.mp4')],
       ),
     );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Upload'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Select photos and videos'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Upload selected files'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Server unavailable for this test.'), findsOneWidget);
+    expect(mediaApi.uploadedFilenames, ['second.mp4']);
+    await tester.tap(find.byTooltip('Retry upload'));
+    await tester.pumpAndSettle();
+    expect(mediaApi.uploadedFilenames, ['second.mp4', 'first.mp4']);
+
+    await tester.tap(find.byIcon(Icons.arrow_back));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.grid_view_outlined));
+    await tester.pumpAndSettle();
+    expect(find.text('first.mp4'), findsOneWidget);
+    expect(find.text('second.mp4'), findsOneWidget);
+  });
+
+  testWidgets('Camera action captures and uploads a photo directly', (WidgetTester tester) async {
+    final mediaApi = _FakeMediaApiService();
+    await tester.pumpWidget(_testApp(mediaApiService: mediaApi, cameraImagePicker: () async => XFile('camera.jpg')));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Camera'));
@@ -308,41 +268,24 @@ void main() {
     expect(find.text('camera.jpg'), findsOneWidget);
   });
 
-  testWidgets('Camera permission errors are explained to the user', (
-    WidgetTester tester,
-  ) async {
+  testWidgets('Camera permission errors are explained to the user', (WidgetTester tester) async {
     await tester.pumpWidget(
       _testApp(
-        cameraImagePicker: () async => throw PlatformException(
-          code: 'camera_access_denied',
-          message: 'Camera permission denied',
-        ),
+        cameraImagePicker: () async =>
+            throw PlatformException(code: 'camera_access_denied', message: 'Camera permission denied'),
       ),
     );
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Camera'));
     await tester.pumpAndSettle();
-    expect(
-      find.text(
-        'Camera permission was denied. Allow camera access and try again.',
-      ),
-      findsOneWidget,
-    );
+    expect(find.text('Camera permission was denied. Allow camera access and try again.'), findsOneWidget);
   });
 
-  testWidgets('Gallery lazily loads another media page', (
-    WidgetTester tester,
-  ) async {
+  testWidgets('Gallery lazily loads another media page', (WidgetTester tester) async {
     final mediaApi = _FakeMediaApiService();
     mediaApi.items.addAll(
-      List.generate(
-        31,
-        (index) => _mediaItem(
-          id: index.toString().padLeft(32, '0'),
-          filename: 'photo-$index.jpg',
-        ),
-      ),
+      List.generate(31, (index) => _mediaItem(id: index.toString().padLeft(32, '0'), filename: 'photo-$index.jpg')),
     );
     await tester.pumpWidget(_testApp(mediaApiService: mediaApi));
     await tester.pumpAndSettle();
@@ -353,21 +296,13 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(mediaApi.requestedOffsets, contains(30));
-    await tester.scrollUntilVisible(
-      find.text('photo-30.jpg'),
-      300,
-      scrollable: find.byType(Scrollable).last,
-    );
+    await tester.scrollUntilVisible(find.text('photo-30.jpg'), 300, scrollable: find.byType(Scrollable).last);
     expect(find.text('photo-30.jpg'), findsOneWidget);
   });
 
-  testWidgets('Gallery requires confirmation before deleting media', (
-    WidgetTester tester,
-  ) async {
+  testWidgets('Gallery requires confirmation before deleting media', (WidgetTester tester) async {
     final mediaApi = _FakeMediaApiService()
-      ..items.add(
-        _mediaItem(id: '1'.padLeft(32, '0'), filename: 'keep-or-delete.png'),
-      );
+      ..items.add(_mediaItem(id: '1'.padLeft(32, '0'), filename: 'keep-or-delete.png'));
     await tester.pumpWidget(_testApp(mediaApiService: mediaApi));
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.grid_view_outlined));
@@ -387,13 +322,8 @@ void main() {
     expect(find.text('No media yet'), findsOneWidget);
   });
 
-  testWidgets('Gallery can download the original file', (
-    WidgetTester tester,
-  ) async {
-    final mediaApi = _FakeMediaApiService()
-      ..items.add(
-        _mediaItem(id: '3'.padLeft(32, '0'), filename: 'original.png'),
-      );
+  testWidgets('Gallery can download the original file', (WidgetTester tester) async {
+    final mediaApi = _FakeMediaApiService()..items.add(_mediaItem(id: '3'.padLeft(32, '0'), filename: 'original.png'));
     await tester.pumpWidget(_testApp(mediaApiService: mediaApi));
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.grid_view_outlined));
@@ -408,9 +338,7 @@ void main() {
     expect(find.text('Saved original.png'), findsOneWidget);
   });
 
-  testWidgets('Tapping a photo opens the authenticated full-screen viewer', (
-    WidgetTester tester,
-  ) async {
+  testWidgets('Tapping a photo opens the authenticated full-screen viewer', (WidgetTester tester) async {
     final mediaApi = _FakeMediaApiService()
       ..dio.options.headers['Authorization'] = 'Bearer test-token'
       ..items.add(_mediaItem(id: '2'.padLeft(32, '0'), filename: 'photo.jpg'));
@@ -428,15 +356,14 @@ void main() {
   });
 }
 
-MediaItem _mediaItem({required String id, required String filename}) =>
-    MediaItem(
-      id: id,
-      filename: filename,
-      mediaType: 'image',
-      contentType: 'image/jpeg',
-      sizeBytes: 120,
-      createdAt: DateTime.utc(2025),
-    );
+MediaItem _mediaItem({required String id, required String filename}) => MediaItem(
+  id: id,
+  filename: filename,
+  mediaType: 'image',
+  contentType: 'image/jpeg',
+  sizeBytes: 120,
+  createdAt: DateTime.utc(2025),
+);
 
 Widget _testApp({
   MediaApiService? mediaApiService,
@@ -455,8 +382,11 @@ Widget _testApp({
 
 class _FakeAuthController extends ChangeNotifier implements AuthController {
   _FakeAuthController({this.isAuthenticated = true}) {
-    dio.httpClientAdapter = _AuthAdapter(() => email ?? 'first@example.com');
-    if (isAuthenticated) email = 'first@example.com';
+    dio.httpClientAdapter = _AuthAdapter();
+    if (isAuthenticated) {
+      email = 'cached@example.com';
+      dio.options.headers['Authorization'] = 'Bearer test-token';
+    }
   }
 
   @override
@@ -487,10 +417,6 @@ class _FakeAuthController extends ChangeNotifier implements AuthController {
 }
 
 class _AuthAdapter implements HttpClientAdapter {
-  _AuthAdapter(this._email);
-
-  final String Function() _email;
-
   @override
   Future<ResponseBody> fetch(
     RequestOptions options,
@@ -499,8 +425,9 @@ class _AuthAdapter implements HttpClientAdapter {
   ) async {
     expect(options.method, 'GET');
     expect(options.path, '/auth/me');
+    expect(options.headers['Authorization'], 'Bearer test-token');
     return ResponseBody.fromString(
-      '{"id":"account-id","email":"${_email()}"}',
+      '{"id":"account-id","email":"first@example.com"}',
       200,
       headers: {
         Headers.contentTypeHeader: ['application/json'],
@@ -570,8 +497,7 @@ class _FakeMediaApiService extends MediaApiService {
   }
 
   @override
-  Future<List<MediaItem>> getAlbumMedia(String albumId) async =>
-      List.of(albumMedia[albumId] ?? const []);
+  Future<List<MediaItem>> getAlbumMedia(String albumId) async => List.of(albumMedia[albumId] ?? const []);
 
   @override
   Future<void> addMediaToAlbum(String albumId, String mediaId) async {
@@ -586,10 +512,7 @@ class _FakeMediaApiService extends MediaApiService {
 
   @override
   Future<void> reorderAlbumMedia(String albumId, List<String> mediaIds) async {
-    final mediaById = {
-      for (final item in albumMedia[albumId] ?? const <MediaItem>[])
-        item.id: item,
-    };
+    final mediaById = {for (final item in albumMedia[albumId] ?? const <MediaItem>[]) item.id: item};
     albumMedia[albumId] = mediaIds.map((id) => mediaById[id]!).toList();
   }
 
@@ -606,10 +529,7 @@ class _FakeMediaApiService extends MediaApiService {
   }
 
   @override
-  Future<MediaItem> uploadFile(
-    PlatformFile file, {
-    ProgressCallback? onSendProgress,
-  }) async {
+  Future<MediaItem> uploadFile(PlatformFile file, {ProgressCallback? onSendProgress}) async {
     if (failuresRemaining > 0) {
       failuresRemaining--;
       throw const MediaApiException('Server unavailable for this test.');
@@ -631,10 +551,7 @@ class _FakeMediaApiService extends MediaApiService {
   }
 
   @override
-  Future<MediaItem> uploadCapturedPhoto(
-    XFile file, {
-    ProgressCallback? onSendProgress,
-  }) async {
+  Future<MediaItem> uploadCapturedPhoto(XFile file, {ProgressCallback? onSendProgress}) async {
     capturedPhotoNames.add(file.name);
     onSendProgress?.call(12, 12);
     final item = MediaItem(

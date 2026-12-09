@@ -250,7 +250,7 @@ class MediaApiService {
     XFile file, {
     ProgressCallback? onSendProgress,
   }) => _uploadStream(
-    filename: file.name,
+    filename: file.name.trim().isEmpty ? 'captured-photo.jpg' : file.name,
     fileLength: file.length,
     openRead: file.openRead,
     onSendProgress: onSendProgress,

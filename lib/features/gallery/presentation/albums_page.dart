@@ -19,6 +19,7 @@ class AlbumsPage extends StatefulWidget {
 class _AlbumsPageState extends State<AlbumsPage> {
   List<Album> _albums = [];
   bool _isLoading = true;
+  bool _isSavingAlbum = false;
   MediaApiException? _loadError;
 
   @override
@@ -49,8 +50,10 @@ class _AlbumsPageState extends State<AlbumsPage> {
   }
 
   Future<void> _createAlbum() async {
+    if (_isSavingAlbum) return;
     final name = await _askForName();
-    if (name == null) return;
+    if (!mounted || name == null) return;
+    setState(() => _isSavingAlbum = true);
     try {
       final album = await widget.mediaApiService.createAlbum(name);
       if (!mounted) return;
@@ -58,12 +61,16 @@ class _AlbumsPageState extends State<AlbumsPage> {
       _showMessage('Created ${album.name}');
     } on MediaApiException catch (error) {
       if (mounted) _showMessage(error.message);
+    } finally {
+      if (mounted) setState(() => _isSavingAlbum = false);
     }
   }
 
   Future<void> _renameAlbum(Album album) async {
+    if (_isSavingAlbum) return;
     final name = await _askForName(initialName: album.name);
-    if (name == null) return;
+    if (!mounted || name == null) return;
+    setState(() => _isSavingAlbum = true);
     try {
       final renamed = await widget.mediaApiService.renameAlbum(album.id, name);
       if (!mounted) return;
@@ -75,6 +82,8 @@ class _AlbumsPageState extends State<AlbumsPage> {
       _showMessage('Renamed album to ${renamed.name}');
     } on MediaApiException catch (error) {
       if (mounted) _showMessage(error.message);
+    } finally {
+      if (mounted) setState(() => _isSavingAlbum = false);
     }
   }
 
@@ -128,11 +137,19 @@ class _AlbumsPageState extends State<AlbumsPage> {
                   ],
                 ),
               ),
-              IconButton(
-                onPressed: _createAlbum,
-                tooltip: 'Create album',
-                icon: const Icon(Icons.create_new_folder_outlined),
-              ),
+              _isSavingAlbum
+                  ? const Padding(
+                      padding: EdgeInsets.all(12),
+                      child: SizedBox.square(
+                        dimension: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    )
+                  : IconButton(
+                      onPressed: _createAlbum,
+                      tooltip: 'Create album',
+                      icon: const Icon(Icons.create_new_folder_outlined),
+                    ),
             ],
           ),
         ),
@@ -242,8 +259,14 @@ class _AlbumNameDialogState extends State<_AlbumNameDialog> {
 
   void _save() {
     final name = _controller.text.trim();
-    if (name.isNotEmpty) Navigator.pop(context, name);
+    if (name.isEmpty) {
+      setState(() => _error = 'Enter an album name.');
+      return;
+    }
+    Navigator.pop(context, name);
   }
+
+  String? _error;
 
   @override
   Widget build(BuildContext context) {
@@ -253,7 +276,13 @@ class _AlbumNameDialogState extends State<_AlbumNameDialog> {
         controller: _controller,
         autofocus: true,
         maxLength: 100,
-        decoration: const InputDecoration(labelText: 'Album name'),
+        decoration: InputDecoration(
+          labelText: 'Album name',
+          errorText: _error,
+        ),
+        onChanged: (_) {
+          if (_error != null) setState(() => _error = null);
+        },
         onSubmitted: (_) => _save(),
       ),
       actions: [
@@ -261,7 +290,10 @@ class _AlbumNameDialogState extends State<_AlbumNameDialog> {
           onPressed: () => Navigator.pop(context),
           child: const Text('Cancel'),
         ),
-        FilledButton(onPressed: _save, child: const Text('Save')),
+        FilledButton(
+          onPressed: _controller.text.trim().isEmpty ? null : _save,
+          child: const Text('Save'),
+        ),
       ],
     );
   }
@@ -327,6 +359,11 @@ class _AlbumDetailPageState extends State<AlbumDetailPage> {
         }
       }
       await _loadMedia();
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Album updated.')));
+      }
     } on MediaApiException catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(
@@ -355,25 +392,38 @@ class _AlbumDetailPageState extends State<AlbumDetailPage> {
   }
 
   Future<void> _reorder(int oldIndex, int newIndex) async {
+    if (_isSaving) return;
     final reordered = List<MediaItem>.of(_media);
     final item = reordered.removeAt(oldIndex);
     reordered.insert(newIndex, item);
-    setState(() => _media = reordered);
+    setState(() {
+      _isSaving = true;
+      _media = reordered;
+    });
     try {
       await widget.mediaApiService.reorderAlbumMedia(
         widget.album.id,
         reordered.map((media) => media.id).toList(),
       );
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Album order saved.')));
+      }
     } on MediaApiException catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(error.message)));
       await _loadMedia();
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
     }
   }
 
   Future<void> _removeMedia(MediaItem item) async {
+    if (_isSaving) return;
+    setState(() => _isSaving = true);
     try {
       await widget.mediaApiService.removeMediaFromAlbum(
         widget.album.id,
@@ -381,12 +431,17 @@ class _AlbumDetailPageState extends State<AlbumDetailPage> {
       );
       if (!mounted) return;
       setState(() => _media.removeWhere((media) => media.id == item.id));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Removed ${item.filename}')));
     } on MediaApiException catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text(error.message)));
       }
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
     }
   }
 

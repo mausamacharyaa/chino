@@ -11,7 +11,7 @@ Unlike traditional cloud storage services, Chino is designed to store original m
 Latest Release: v1.0.0
 
 "⬇️ Download Chino for Android" 
-https://github.com/mausamacharyaa/chino/releases/tag/v1.0.0
+https://github.com/mausamacharyaa/chino/releases/tag/v1.0.1
 
 Download the "app-release.apk" file from the release assets and install it on your Android device.
 

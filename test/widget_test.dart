@@ -399,7 +399,7 @@ void main() {
 
     await tester.drag(
       find.descendant(of: find.byType(MediaViewerPage), matching: find.byType(PageView)),
-      const Offset(-350, 0),
+      const Offset(-600, 0),
     );
     await tester.pumpAndSettle();
     expect(find.text('next-photo.jpg'), findsOneWidget);

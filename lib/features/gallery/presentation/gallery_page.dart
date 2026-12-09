@@ -37,9 +37,15 @@ class GalleryPageState extends State<GalleryPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Gallery', style: Theme.of(context).textTheme.headlineMedium),
+              Text(
+                'Gallery',
+                style: Theme.of(context).textTheme.headlineMedium,
+              ),
               const SizedBox(height: 4),
-              Text('Your stored media', style: Theme.of(context).textTheme.bodyMedium),
+              Text(
+                'Your stored media',
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
             ],
           ),
         ),
@@ -91,7 +97,11 @@ class GalleryPageState extends State<GalleryPage> {
                             ),
                           )
                         : const _MediaIcon(isVideo: true),
-                    title: Text(item.filename, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    title: Text(
+                      item.filename,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                     subtitle: Text(_formatSize(item.sizeBytes)),
                   );
                 },
@@ -129,7 +139,11 @@ class _MediaIcon extends StatelessWidget {
 }
 
 class _GalleryMessage extends StatelessWidget {
-  const _GalleryMessage({required this.title, required this.message, this.action});
+  const _GalleryMessage({
+    required this.title,
+    required this.message,
+    this.action,
+  });
 
   final String title;
   final String message;
@@ -144,16 +158,26 @@ class _GalleryMessage extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.photo_library_outlined, size: 48, color: colorScheme.primary),
+            Icon(
+              Icons.photo_library_outlined,
+              size: 48,
+              color: colorScheme.primary,
+            ),
             const SizedBox(height: 14),
-            Text(title, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
             const SizedBox(height: 6),
             Text(
               message,
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: colorScheme.onSurfaceVariant),
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
             ),
-            if (action != null) action!,
+            ?action,
           ],
         ),
       ),

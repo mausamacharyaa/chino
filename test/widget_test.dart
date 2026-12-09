@@ -97,41 +97,42 @@ void main() {
     expect(theme.scaffoldBackgroundColor, Colors.white);
   });
 
-  testWidgets('Upload selects multiple files, retries failures, and refreshes Gallery', (
-    WidgetTester tester,
-  ) async {
-    final mediaApi = _FakeMediaApiService(failuresRemaining: 1);
-    await tester.pumpWidget(
-      _testApp(
-        mediaApiService: mediaApi,
-        mediaPicker: () async => FilePickerResult([
-          PlatformFile(name: 'first.mp4', size: 12, path: 'first.mp4'),
-          PlatformFile(name: 'second.mp4', size: 20, path: 'second.mp4'),
-        ]),
-      ),
-    );
-    await tester.pumpAndSettle();
+  testWidgets(
+    'Upload selects multiple files, retries failures, and refreshes Gallery',
+    (WidgetTester tester) async {
+      final mediaApi = _FakeMediaApiService(failuresRemaining: 1);
+      await tester.pumpWidget(
+        _testApp(
+          mediaApiService: mediaApi,
+          mediaPicker: () async => [
+            _TestPlatformFile('first.mp4'),
+            _TestPlatformFile('second.mp4'),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Upload'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Select photos and videos'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Upload selected files'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Upload'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Select photos and videos'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Upload selected files'));
+      await tester.pumpAndSettle();
 
-    expect(find.text('Server unavailable for this test.'), findsOneWidget);
-    expect(mediaApi.uploadedFilenames, ['second.mp4']);
-    await tester.tap(find.byTooltip('Retry upload'));
-    await tester.pumpAndSettle();
-    expect(mediaApi.uploadedFilenames, ['second.mp4', 'first.mp4']);
+      expect(find.text('Server unavailable for this test.'), findsOneWidget);
+      expect(mediaApi.uploadedFilenames, ['second.mp4']);
+      await tester.tap(find.byTooltip('Retry upload'));
+      await tester.pumpAndSettle();
+      expect(mediaApi.uploadedFilenames, ['second.mp4', 'first.mp4']);
 
-    await tester.tap(find.byIcon(Icons.arrow_back));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.grid_view_outlined));
-    await tester.pumpAndSettle();
-    expect(find.text('first.mp4'), findsOneWidget);
-    expect(find.text('second.mp4'), findsOneWidget);
-  });
+      await tester.tap(find.byIcon(Icons.arrow_back));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.grid_view_outlined));
+      await tester.pumpAndSettle();
+      expect(find.text('first.mp4'), findsOneWidget);
+      expect(find.text('second.mp4'), findsOneWidget);
+    },
+  );
 }
 
 Widget _testApp({MediaApiService? mediaApiService, MediaPicker? mediaPicker}) {
@@ -177,4 +178,19 @@ class _FakeMediaApiService extends MediaApiService {
     items.add(item);
     return item;
   }
+}
+
+base class _TestPlatformFile extends PlatformFile {
+  _TestPlatformFile(String name) : _name = name;
+
+  final String _name;
+
+  @override
+  String get name => _name;
+
+  @override
+  Uri get uri => Uri.file(_name);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

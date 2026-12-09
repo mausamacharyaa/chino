@@ -25,11 +25,15 @@ class MediaApiService {
       final response = await _dio.get<List<dynamic>>('/media');
       final data = response.data;
       if (data == null) {
-        throw const FormatException('Backend returned an empty media response.');
+        throw const FormatException(
+          'Backend returned an empty media response.',
+        );
       }
       return data.map((item) {
         if (item is! Map<String, dynamic>) {
-          throw const FormatException('Backend returned invalid media information.');
+          throw const FormatException(
+            'Backend returned invalid media information.',
+          );
         }
         return MediaItem.fromJson(item);
       }).toList();
@@ -39,7 +43,9 @@ class MediaApiService {
         statusCode: error.response?.statusCode,
       );
     } on FormatException {
-      throw const MediaApiException('The server returned invalid media information.');
+      throw const MediaApiException(
+        'The server returned invalid media information.',
+      );
     }
   }
 
@@ -63,7 +69,9 @@ class MediaApiService {
       );
       final data = response.data;
       if (data == null) {
-        throw const FormatException('Backend returned an empty upload response.');
+        throw const FormatException(
+          'Backend returned an empty upload response.',
+        );
       }
       return MediaItem.fromJson(data);
     } on DioException catch (error) {
@@ -72,9 +80,13 @@ class MediaApiService {
         statusCode: error.response?.statusCode,
       );
     } on FormatException {
-      throw const MediaApiException('The server returned invalid upload information.');
+      throw const MediaApiException(
+        'The server returned invalid upload information.',
+      );
     } on FileSystemException catch (error) {
-      throw MediaApiException('Could not read the selected file: ${error.message}');
+      throw MediaApiException(
+        'Could not read the selected file: ${error.message}',
+      );
     }
   }
 

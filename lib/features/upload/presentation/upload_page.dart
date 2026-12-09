@@ -8,10 +8,9 @@ import 'package:flutter/services.dart';
 import '../../gallery/data/media_api_service.dart';
 import '../../gallery/data/media_item.dart';
 import '../../home/data/backend_health.dart';
-import '../../home/data/home_api_service.dart';
 import '../../home/data/home_repository.dart';
 
-typedef MediaPicker = Future<FilePickerResult?> Function();
+typedef MediaPicker = Future<List<PlatformFile>> Function();
 
 class UploadPage extends StatefulWidget {
   const UploadPage({
@@ -45,18 +44,21 @@ class _UploadPageState extends State<UploadPage> {
   Future<void> _pickFiles() async {
     setState(() => _isPicking = true);
     try {
-      final result = await (widget.mediaPicker ??
-          () => FilePicker.platform.pickFiles(type: FileType.media, allowMultiple: true))();
-      if (!mounted || result == null) return;
-      final selected = result.files.where((file) => file.path != null).toList();
+      final result =
+          await (widget.mediaPicker ??
+              () => FilePicker.pickFiles(type: FileType.media))();
+      if (!mounted || result.isEmpty) return;
+      final selected = result.where((file) => file.path != null).toList();
       setState(() {
         _files.addAll(selected.map(_SelectedMedia.new));
       });
-      if (selected.length != result.files.length) {
+      if (selected.length != result.length) {
         _showMessage('Some selected files are not available to upload.');
       }
     } on PlatformException catch (error) {
-      _showMessage('Could not open the media picker: ${error.message ?? 'unknown error'}');
+      _showMessage(
+        'Could not open the media picker: ${error.message ?? 'unknown error'}',
+      );
     } finally {
       if (mounted) setState(() => _isPicking = false);
     }
@@ -64,7 +66,11 @@ class _UploadPageState extends State<UploadPage> {
 
   Future<void> _uploadPending() async {
     final pending = _files
-        .where((file) => file.status == _UploadStatus.pending || file.status == _UploadStatus.failed)
+        .where(
+          (file) =>
+              file.status == _UploadStatus.pending ||
+              file.status == _UploadStatus.failed,
+        )
         .toList();
     for (final file in pending) {
       await _upload(file);
@@ -84,7 +90,9 @@ class _UploadPageState extends State<UploadPage> {
         onSendProgress: (sent, total) {
           if (mounted) {
             setState(() {
-              file.progress = total > 0 ? (sent / total).clamp(0, 1).toDouble() : 0;
+              file.progress = total > 0
+                  ? (sent / total).clamp(0, 1).toDouble()
+                  : 0;
             });
           }
         },
@@ -129,9 +137,13 @@ class _UploadPageState extends State<UploadPage> {
   @override
   Widget build(BuildContext context) {
     final hasPending = _files.any(
-      (file) => file.status == _UploadStatus.pending || file.status == _UploadStatus.failed,
+      (file) =>
+          file.status == _UploadStatus.pending ||
+          file.status == _UploadStatus.failed,
     );
-    final isUploading = _files.any((file) => file.status == _UploadStatus.uploading);
+    final isUploading = _files.any(
+      (file) => file.status == _UploadStatus.uploading,
+    );
     final colorScheme = Theme.of(context).colorScheme;
 
     return Scaffold(
@@ -139,37 +151,58 @@ class _UploadPageState extends State<UploadPage> {
       body: ListView(
         padding: const EdgeInsets.all(24),
         children: [
-          Icon(Icons.cloud_upload_outlined, size: 64, color: colorScheme.primary),
+          Icon(
+            Icons.cloud_upload_outlined,
+            size: 64,
+            color: colorScheme.primary,
+          ),
           const SizedBox(height: 20),
           Text(
             'Upload to your own storage',
             textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+            style: Theme.of(
+              context,
+            ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 8),
           Text(
             'Choose images and videos to save on your TogetherCloud server.',
             textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: colorScheme.onSurfaceVariant),
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: colorScheme.onSurfaceVariant,
+            ),
           ),
           const SizedBox(height: 16),
-          _ServerConnectionIndicator(future: _healthFuture, onRetry: _retryHealth),
+          _ServerConnectionIndicator(
+            future: _healthFuture,
+            onRetry: _retryHealth,
+          ),
           const SizedBox(height: 20),
           OutlinedButton.icon(
             onPressed: _isPicking ? null : _pickFiles,
             icon: _isPicking
-                ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                ? const SizedBox.square(
+                    dimension: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
                 : const Icon(Icons.add_photo_alternate_outlined),
             label: const Text('Select photos and videos'),
           ),
           if (_files.isNotEmpty) ...[
             const SizedBox(height: 16),
-            for (final file in _files) _UploadFileTile(file: file, onRetry: () => unawaited(_upload(file))),
+            for (final file in _files)
+              _UploadFileTile(
+                file: file,
+                onRetry: () => unawaited(_upload(file)),
+              ),
             const SizedBox(height: 12),
             FilledButton.icon(
               onPressed: hasPending && !isUploading ? _uploadPending : null,
               icon: isUploading
-                  ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  ? const SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
                   : const Icon(Icons.cloud_upload_outlined),
               label: Text(isUploading ? 'Uploading…' : 'Upload selected files'),
             ),
@@ -181,7 +214,10 @@ class _UploadPageState extends State<UploadPage> {
 }
 
 class _ServerConnectionIndicator extends StatelessWidget {
-  const _ServerConnectionIndicator({required this.future, required this.onRetry});
+  const _ServerConnectionIndicator({
+    required this.future,
+    required this.onRetry,
+  });
 
   final Future<BackendHealth> future;
   final VoidCallback onRetry;
@@ -193,7 +229,9 @@ class _ServerConnectionIndicator extends StatelessWidget {
       builder: (context, snapshot) {
         final connected = snapshot.hasData;
         final isLoading = snapshot.connectionState == ConnectionState.waiting;
-        final color = connected ? Colors.green : Theme.of(context).colorScheme.error;
+        final color = connected
+            ? Colors.green
+            : Theme.of(context).colorScheme.error;
         final label = isLoading
             ? 'Checking server connection…'
             : connected
@@ -203,12 +241,21 @@ class _ServerConnectionIndicator extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(
-              isLoading ? Icons.sync_rounded : connected ? Icons.check_circle_outline : Icons.cloud_off_outlined,
+              isLoading
+                  ? Icons.sync_rounded
+                  : connected
+                  ? Icons.check_circle_outline
+                  : Icons.cloud_off_outlined,
               size: 18,
               color: color,
             ),
             const SizedBox(width: 6),
-            Text(label, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: color)),
+            Text(
+              label,
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: color),
+            ),
             if (!connected && !isLoading)
               IconButton(
                 onPressed: onRetry,
@@ -246,13 +293,25 @@ class _UploadFileTile extends StatelessWidget {
             Row(
               children: [
                 Icon(
-                  file.file.extension?.toLowerCase() == 'mp4' ? Icons.videocam_outlined : Icons.image_outlined,
+                  file.file.extension?.toLowerCase() == 'mp4'
+                      ? Icons.videocam_outlined
+                      : Icons.image_outlined,
                   color: Theme.of(context).colorScheme.primary,
                 ),
                 const SizedBox(width: 10),
-                Expanded(child: Text(file.file.name, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                Expanded(
+                  child: Text(
+                    file.file.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
                 if (file.status == _UploadStatus.failed)
-                  IconButton(onPressed: onRetry, tooltip: 'Retry upload', icon: const Icon(Icons.refresh_rounded)),
+                  IconButton(
+                    onPressed: onRetry,
+                    tooltip: 'Retry upload',
+                    icon: const Icon(Icons.refresh_rounded),
+                  ),
                 if (file.status == _UploadStatus.completed)
                   const Icon(Icons.check_circle_outline, color: Colors.green),
               ],
@@ -260,8 +319,10 @@ class _UploadFileTile extends StatelessWidget {
             Text(
               statusText,
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: file.status == _UploadStatus.failed ? Theme.of(context).colorScheme.error : null,
-                  ),
+                color: file.status == _UploadStatus.failed
+                    ? Theme.of(context).colorScheme.error
+                    : null,
+              ),
             ),
             if (file.status == _UploadStatus.uploading) ...[
               const SizedBox(height: 6),

@@ -1,16 +1,15 @@
 # TogetherCloud backend
 
-The FastAPI application provides a health endpoint, SQLite metadata storage,
-local disk storage, email/password registration and login, and owner-protected
-upload/list/download/delete endpoints for supported images and videos. Album
-APIs, video streaming, and remote access are not implemented.
+TogetherCloud is a self-hosted shared gallery for exactly two accounts. The
+FastAPI service stores originals on the host filesystem and account, media, and
+album metadata in SQLite. Public registration is disabled. Login is the only
+unauthenticated application endpoint; health, media, and album APIs require a
+bearer token. API documentation and OpenAPI routes are disabled.
 
-Original files are written to the configured host directory with generated
-32-character IDs. The service streams input in 1 MiB chunks, writes to a
-temporary file before publishing it, validates IDs before filesystem access,
-and does not expose storage paths through the API. Original files remain on
-the configured host filesystem. Uploads are limited to 500 MiB by default;
-configure `TOGETHERCLOUD_MAX_UPLOAD_SIZE_BYTES` to change this limit.
+The additive startup migration retains the existing `media.owner_id` column
+and records, adds uploader attribution, and creates the shared album tables.
+Existing originals are not moved or deleted. The one-time account setup
+attributes legacy media without an uploader to the second account.
 
 ## Windows setup
 
@@ -23,37 +22,101 @@ backend\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
 Copy-Item backend\.env.example backend\.env
 ```
 
-`.env` is optional; the application defaults to SQLite at
-`backend\data\togethercloud.db` and files at `backend\storage`. To choose another
-host directory, set `TOGETHERCLOUD_STORAGE_PATH` in `backend\.env`. Keep this
-directory on the physical storage device with adequate backups and free space.
-Never commit `.env` or private media.
+By default, SQLite is stored at `backend\data\togethercloud.db` and originals
+at `backend\storage`. Configure `TOGETHERCLOUD_DATABASE_URL` and
+`TOGETHERCLOUD_STORAGE_PATH` in `backend\.env` before first use to select
+different local paths. Keep originals on the host's physical disk and include
+the database and storage directory in your backup plan. Never commit `.env` or
+private media.
 
-Accounts use Argon2 password hashes and signed bearer tokens. Set a stable,
-private `TOGETHERCLOUD_JWT_SECRET` in `backend\.env` before registering accounts
-for persistent use; without it, a random development secret is generated at
-each server start, invalidating existing sessions after a restart. Generate a
-secret with `python -c "import secrets; print(secrets.token_urlsafe(48))"`.
-Registration is enabled for local development. The first registered account
-claims media records left unowned by the previous, unauthenticated version.
-Keep the API on a trusted network; the development server does not provide
-HTTPS or protection against public account-registration abuse.
+## Provision the two accounts
 
-Start the API from the repository root:
+Run this once while the `users` table is empty:
 
 ```powershell
-backend\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port 8000 --reload
+Push-Location backend
+.\.venv\Scripts\python.exe -m app.bootstrap_users
+Pop-Location
 ```
 
-Check `http://127.0.0.1:8000/health` on the host. A healthy response reports database and
-storage status plus available disk bytes; it does not reveal the storage path.
-If either dependency health probe fails, the endpoint responds with HTTP 503
-and a generic message, while the failure details remain in the server logs.
-For Android testing, bind to `0.0.0.0` to let the emulator or an Android phone
-on the same trusted Wi-Fi network reach the service. Keep the port firewalled
-and do not expose the development server to the public internet. Android
-Emulator uses `http://10.0.2.2:8000`; physical devices need the computer's
-reachable LAN IP as `API_BASE_URL`.
+The utility prompts for two distinct email addresses and passwords without
+echoing passwords. Passwords must be 12–128 characters and are stored as
+Argon2 hashes. It generates and saves a persistent JWT secret in the ignored
+`backend\.env` if one is not already configured, creates exactly two accounts,
+and assigns legacy media with no uploader to the second account. It refuses to
+change a non-empty users table; it never deletes or changes existing accounts.
+Restart the backend after setup so it loads the persistent secret. Do not copy
+the secret into source control or chat.
+
+The API rejects login and all authenticated requests unless exactly two account
+records exist. There is no `/auth/register` endpoint. If account setup fails,
+resolve the database state locally rather than enabling public registration.
+
+## Run and connect
+
+Start the backend from the repository root:
+
+```powershell
+backend\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port 8000
+```
+
+The Home screen's server status card uses the authenticated `/health` endpoint
+and reports database/storage availability and free disk space. Android Emulator
+uses `http://10.0.2.2:8000`; desktop and iOS Simulator default to
+`http://127.0.0.1:8000`. A physical phone on the same trusted Wi-Fi needs the
+host's LAN IP and a matching debug firewall rule:
+
+```powershell
+flutter run --dart-define=API_BASE_URL=http://192.168.1.20:8000
+```
+
+Replace the example address with the actual host address. `API_BASE_URL` is
+the single Flutter configuration point; do not hardcode addresses into feature
+services. Release builds should use HTTPS.
+
+### Private Tailscale access
+
+For private remote access, install and sign in to Tailscale on both the host
+and phone, and place both devices in the same tailnet. The host currently has
+Tailscale installed, but the phone must also join before remote testing. On the
+host, obtain its Tailscale IPv4 address with `tailscale ip -4`. Bind Uvicorn
+only to that interface address where available:
+
+```powershell
+backend\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --host 100.x.y.z --port 8000
+```
+
+Then run the Flutter app with that private address:
+
+```powershell
+flutter run --dart-define=API_BASE_URL=http://100.x.y.z:8000
+```
+
+Replace `100.x.y.z` with the host's Tailscale IP. Do not use Tailscale Funnel,
+port forwarding, or a public endpoint. Keep TogetherCloud authentication
+enabled even inside the tailnet. If Tailscale is not available on the phone,
+remote access is not yet possible. Use Tailscale Serve for HTTPS in release
+deployments.
+
+## API behavior
+
+- `POST /auth/login` checks one of the two provisioned accounts and returns a
+  bearer token.
+- `GET /auth/me`, `GET /health`, and all media/album routes require that token.
+- `POST /media/upload` streams a validated image/video to local disk and saves
+  uploader, filename, content type, size, and date metadata in SQLite.
+- `GET /media` returns shared media with uploader/date attribution and supports
+  `limit`/`offset` pagination.
+- `GET /media/{id}/download` returns the original file.
+- `GET /media/{id}/stream` supports authenticated byte ranges for video
+  playback and seeking.
+- `DELETE /media/{id}` lets either authorized account remove the original and
+  its album links.
+- `/albums` supports shared album creation, renaming, membership, and ordering.
+
+Uploads are limited to 500 MiB by default; configure
+`TOGETHERCLOUD_MAX_UPLOAD_SIZE_BYTES` to change the limit. The supported image
+and video extensions and file signatures are validated before storage.
 
 Run backend tests:
 
@@ -62,30 +125,3 @@ Push-Location backend
 .\.venv\Scripts\python.exe -m pytest tests
 Pop-Location
 ```
-
-## Flutter foundation
-
-The existing Flutter entry point and platform projects are retained. Starter
-feature directories are under `lib\core`, `lib\features`, and `lib\shared`.
-The client uses Dio to call `/health`; Flutter web development is configured
-for `http://localhost:5000` and `http://127.0.0.1:5000`. Run the web app with
-`flutter run -d chrome --web-port 5000` so the browser origin matches the
-backend CORS allowlist. Extend that allowlist deliberately when adding new
-frontend origins or write APIs.
-
-The client can set `API_BASE_URL` at build/run time. Android Emulator defaults
-to `http://10.0.2.2:8000`; desktop, web, and iOS Simulator default to
-`http://127.0.0.1:8000`. Physical Android devices must override the base URL
-with the computer's LAN address. Release builds should use HTTPS rather than
-Android's debug-only cleartext allowance.
-
-`POST /auth/register` and `POST /auth/login` return bearer tokens. The Flutter
-client keeps the token in secure device storage and sends it for media requests.
-`POST /media/upload` accepts one multipart field named `file` per request;
-`GET /media` accepts `limit` and `offset`; `GET /media/{id}/download` returns
-the original file; and `DELETE /media/{id}` removes both the original and its
-metadata after ownership is verified. The Flutter client selects multiple
-files and uploads them one at a time, showing per-file progress and allowing
-failed items to be retried. Gallery supports lazy pagination, full-screen photo
-viewing, original downloads, and confirmed deletion. Video entries show a play
-icon; playback and streaming are not implemented.

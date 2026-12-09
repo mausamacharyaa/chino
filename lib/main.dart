@@ -9,6 +9,7 @@ import 'features/gallery/presentation/gallery_page.dart';
 import 'features/home/data/backend_health.dart';
 import 'features/home/data/home_api_service.dart';
 import 'features/home/data/home_repository.dart';
+import 'features/home/presentation/recent_media.dart';
 import 'features/upload/presentation/upload_page.dart';
 
 void main() {
@@ -154,6 +155,7 @@ class HomeDashboard extends StatefulWidget {
 
 class _HomeDashboardState extends State<HomeDashboard> {
   final _galleryKey = GlobalKey<GalleryPageState>();
+  final _recentMediaKey = GlobalKey<RecentMediaState>();
   int _selectedIndex = 0;
   late final HomeRepository _healthRepository;
   late final MediaApiService _mediaApiService;
@@ -247,10 +249,15 @@ class _HomeDashboardState extends State<HomeDashboard> {
           mediaApiService: _mediaApiService,
           healthRepository: _healthRepository,
           mediaPicker: widget.mediaPicker,
-          onUploadComplete: _galleryKey.currentState?.refresh,
+          onUploadComplete: _refreshAfterUpload,
         ),
       ),
     );
+  }
+
+  void _refreshAfterUpload() {
+    _galleryKey.currentState?.refresh();
+    _recentMediaKey.currentState?.refresh();
   }
 
   void _retryHealth() {
@@ -285,7 +292,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Your personal cloud storage',
+                        'Your shared cloud storage',
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                           color: colorScheme.onSurfaceVariant,
                         ),
@@ -386,14 +393,11 @@ class _HomeDashboardState extends State<HomeDashboard> {
             ),
           ),
         ),
-        const SliverToBoxAdapter(
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(20, 8, 20, 100),
-            child: _EmptyState(
-              icon: Icons.photo_library_outlined,
-              title: 'No recent media',
-              message: 'Your uploaded files will appear here.',
-            ),
+        SliverToBoxAdapter(
+          child: RecentMedia(
+            key: _recentMediaKey,
+            mediaApiService: _mediaApiService,
+            onViewAll: () => setState(() => _selectedIndex = 1),
           ),
         ),
       ],
@@ -480,51 +484,6 @@ class _ProfilePage extends StatelessWidget {
             ),
           ],
         ],
-      ),
-    );
-  }
-}
-
-class _EmptyState extends StatelessWidget {
-  const _EmptyState({
-    required this.icon,
-    required this.title,
-    required this.message,
-  });
-
-  final IconData icon;
-  final String title;
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 48, color: colorScheme.primary),
-            const SizedBox(height: 14),
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: Theme.of(
-                context,
-              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }

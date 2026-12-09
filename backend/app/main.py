@@ -34,6 +34,11 @@ def initialize_database(database_engine: Engine = engine) -> None:
         connection.execute(
             text("CREATE INDEX IF NOT EXISTS ix_media_owner_id ON media (owner_id)")
         )
+        connection.execute(
+            text(
+                "CREATE INDEX IF NOT EXISTS ix_media_uploader_id ON media (uploader_id)"
+            )
+        )
 
 
 @asynccontextmanager

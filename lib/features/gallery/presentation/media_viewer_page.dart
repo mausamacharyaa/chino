@@ -45,12 +45,11 @@ class _MediaViewerPageState extends State<MediaViewerPage> {
     final oldController = _videoController;
     _videoController = null;
     if (oldController != null) await oldController.dispose();
-    if (mounted) {
-      setState(() {
-        _isLoadingVideo = true;
-        _videoError = null;
-      });
-    }
+    if (!mounted) return;
+    setState(() {
+      _isLoadingVideo = true;
+      _videoError = null;
+    });
 
     final controller = VideoPlayerController.networkUrl(
       Uri.parse(widget.mediaApiService.streamUrl(widget.item.id)),
@@ -59,14 +58,12 @@ class _MediaViewerPageState extends State<MediaViewerPage> {
     _videoController = controller;
     try {
       await controller.initialize();
-      if (!mounted) {
-        await controller.dispose();
-        return;
-      }
+      if (!mounted) return;
       setState(() => _isLoadingVideo = false);
     } on Object catch (error) {
-      await controller.dispose();
       if (!mounted) return;
+      await controller.dispose();
+      _videoController = null;
       setState(() {
         _videoError = error;
         _isLoadingVideo = false;

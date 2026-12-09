@@ -1,17 +1,28 @@
 import 'package:flutter/material.dart';
 
+import 'core/network/api_client.dart';
+import 'features/gallery/data/media_api_service.dart';
+import 'features/gallery/presentation/gallery_page.dart';
 import 'features/home/data/backend_health.dart';
 import 'features/home/data/home_api_service.dart';
 import 'features/home/data/home_repository.dart';
+import 'features/upload/presentation/upload_page.dart';
 
 void main() {
   runApp(const MyApp());
 }
 
 class MyApp extends StatelessWidget {
-  const MyApp({super.key, this.healthRepository});
+  const MyApp({
+    super.key,
+    this.healthRepository,
+    this.mediaApiService,
+    this.mediaPicker,
+  });
 
   final HomeRepository? healthRepository;
+  final MediaApiService? mediaApiService;
+  final MediaPicker? mediaPicker;
 
   @override
   Widget build(BuildContext context) {
@@ -36,29 +47,43 @@ class MyApp extends StatelessWidget {
         scaffoldBackgroundColor: Colors.white,
         textTheme: const TextTheme(headlineMedium: TextStyle(fontWeight: FontWeight.w700, letterSpacing: -0.5)),
       ),
-      home: HomeDashboard(healthRepository: healthRepository),
+      home: HomeDashboard(
+        healthRepository: healthRepository,
+        mediaApiService: mediaApiService,
+        mediaPicker: mediaPicker,
+      ),
     );
   }
 }
 
 class HomeDashboard extends StatefulWidget {
-  const HomeDashboard({super.key, this.healthRepository});
+  const HomeDashboard({
+    super.key,
+    this.healthRepository,
+    this.mediaApiService,
+    this.mediaPicker,
+  });
 
   final HomeRepository? healthRepository;
+  final MediaApiService? mediaApiService;
+  final MediaPicker? mediaPicker;
 
   @override
   State<HomeDashboard> createState() => _HomeDashboardState();
 }
 
 class _HomeDashboardState extends State<HomeDashboard> {
+  final _galleryKey = GlobalKey<GalleryPageState>();
   int _selectedIndex = 0;
   late final HomeRepository _healthRepository;
+  late final MediaApiService _mediaApiService;
   late Future<BackendHealth> _healthFuture;
 
   @override
   void initState() {
     super.initState();
     _healthRepository = widget.healthRepository ?? ApiHomeRepository(HomeApiService());
+    _mediaApiService = widget.mediaApiService ?? MediaApiService();
     _healthFuture = _healthRepository.getHealth();
   }
 
@@ -88,7 +113,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
                 error: snapshot.error,
               ),
             ),
-            const _GalleryPage(),
+            GalleryPage(key: _galleryKey, mediaApiService: _mediaApiService),
             const _AlbumsPage(),
             const _ProfilePage(),
           ],
@@ -128,7 +153,16 @@ class _HomeDashboardState extends State<HomeDashboard> {
   }
 
   void _openUpload() {
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (context) => const _UploadPage()));
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => UploadPage(
+          mediaApiService: _mediaApiService,
+          healthRepository: _healthRepository,
+          mediaPicker: widget.mediaPicker,
+          onUploadComplete: _galleryKey.currentState?.refresh,
+        ),
+      ),
+    );
   }
 
   void _retryHealth() {
@@ -251,59 +285,6 @@ class _HomeDashboardState extends State<HomeDashboard> {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _UploadPage extends StatelessWidget {
-  const _UploadPage();
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
-    return Scaffold(
-      appBar: AppBar(title: const Text('Upload')),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.cloud_upload_outlined, size: 64, color: colorScheme.primary),
-              const SizedBox(height: 20),
-              Text(
-                'Upload to your own storage',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'File selection and transfer will be connected after the local storage API is ready.',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: colorScheme.onSurfaceVariant),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _GalleryPage extends StatelessWidget {
-  const _GalleryPage();
-
-  @override
-  Widget build(BuildContext context) {
-    return _PageScaffold(
-      title: 'Gallery',
-      subtitle: 'Your stored media',
-      child: const _EmptyState(
-        icon: Icons.photo_library_outlined,
-        title: 'No media yet',
-        message: 'Files stored on your server will appear here.',
-      ),
     );
   }
 }

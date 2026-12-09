@@ -1,6 +1,11 @@
+import 'package:chino/features/gallery/data/media_api_service.dart';
+import 'package:chino/features/gallery/data/media_item.dart';
 import 'package:chino/features/home/data/backend_health.dart';
 import 'package:chino/features/home/data/home_repository.dart';
 import 'package:chino/main.dart';
+import 'package:chino/features/upload/presentation/upload_page.dart';
+import 'package:dio/dio.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -20,9 +25,7 @@ void main() {
   testWidgets('Home dashboard renders live storage and empty recent media', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(
-      const MyApp(healthRepository: _FakeHomeRepository()),
-    );
+    await tester.pumpWidget(_testApp());
     await tester.pumpAndSettle();
 
     expect(find.text('TogetherCloud'), findsOneWidget);
@@ -43,9 +46,7 @@ void main() {
   testWidgets('Gallery, Albums, and Profile open without a popup', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(
-      const MyApp(healthRepository: _FakeHomeRepository()),
-    );
+    await tester.pumpWidget(_testApp());
     await tester.pumpAndSettle();
 
     await tester.tap(find.byIcon(Icons.grid_view_outlined));
@@ -68,9 +69,7 @@ void main() {
   testWidgets('Central upload button opens the upload screen and returns', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(
-      const MyApp(healthRepository: _FakeHomeRepository()),
-    );
+    await tester.pumpWidget(_testApp());
     await tester.pumpAndSettle();
 
     await tester.tap(find.byIcon(Icons.person_outline_rounded));
@@ -89,9 +88,7 @@ void main() {
   testWidgets('App uses the requested navy, white, and hot pink palette', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(
-      const MyApp(healthRepository: _FakeHomeRepository()),
-    );
+    await tester.pumpWidget(_testApp());
     await tester.pumpAndSettle();
 
     final theme = Theme.of(tester.element(find.byType(HomeDashboard)));
@@ -99,4 +96,85 @@ void main() {
     expect(theme.colorScheme.secondary, const Color(0xFF14213D));
     expect(theme.scaffoldBackgroundColor, Colors.white);
   });
+
+  testWidgets('Upload selects multiple files, retries failures, and refreshes Gallery', (
+    WidgetTester tester,
+  ) async {
+    final mediaApi = _FakeMediaApiService(failuresRemaining: 1);
+    await tester.pumpWidget(
+      _testApp(
+        mediaApiService: mediaApi,
+        mediaPicker: () async => FilePickerResult([
+          PlatformFile(name: 'first.mp4', size: 12, path: 'first.mp4'),
+          PlatformFile(name: 'second.mp4', size: 20, path: 'second.mp4'),
+        ]),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Upload'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Select photos and videos'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Upload selected files'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Server unavailable for this test.'), findsOneWidget);
+    expect(mediaApi.uploadedFilenames, ['second.mp4']);
+    await tester.tap(find.byTooltip('Retry upload'));
+    await tester.pumpAndSettle();
+    expect(mediaApi.uploadedFilenames, ['second.mp4', 'first.mp4']);
+
+    await tester.tap(find.byIcon(Icons.arrow_back));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.grid_view_outlined));
+    await tester.pumpAndSettle();
+    expect(find.text('first.mp4'), findsOneWidget);
+    expect(find.text('second.mp4'), findsOneWidget);
+  });
+}
+
+Widget _testApp({MediaApiService? mediaApiService, MediaPicker? mediaPicker}) {
+  return MyApp(
+    healthRepository: const _FakeHomeRepository(),
+    mediaApiService: mediaApiService ?? _FakeMediaApiService(),
+    mediaPicker: mediaPicker,
+  );
+}
+
+class _FakeMediaApiService extends MediaApiService {
+  _FakeMediaApiService({this.failuresRemaining = 0})
+    : super(dio: Dio(BaseOptions(baseUrl: 'http://test.local')));
+
+  int failuresRemaining;
+  final List<String> uploadedFilenames = [];
+  final List<MediaItem> items = [];
+
+  @override
+  Future<List<MediaItem>> getMedia() async => List.of(items);
+
+  @override
+  Future<MediaItem> uploadFile(
+    String path, {
+    required String filename,
+    ProgressCallback? onSendProgress,
+  }) async {
+    if (failuresRemaining > 0) {
+      failuresRemaining--;
+      throw const MediaApiException('Server unavailable for this test.');
+    }
+
+    onSendProgress?.call(12, 12);
+    uploadedFilenames.add(filename);
+    final item = MediaItem(
+      id: uploadedFilenames.length.toString().padLeft(32, '0'),
+      filename: filename,
+      mediaType: 'video',
+      contentType: 'video/mp4',
+      sizeBytes: 12,
+      createdAt: DateTime.utc(2025),
+    );
+    items.add(item);
+    return item;
+  }
 }

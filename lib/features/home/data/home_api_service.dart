@@ -42,6 +42,9 @@ class HomeApiService {
 
   String _messageFor(DioException error) {
     final statusCode = error.response?.statusCode;
+    if (statusCode == 401) {
+      return 'Your sign-in has expired. Please sign in again.';
+    }
     if (statusCode != null && statusCode >= 500) {
       return 'The TogetherCloud server is temporarily unavailable.';
     }

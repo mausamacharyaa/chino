@@ -8,6 +8,7 @@ void main() {
   test('requests health and parses available storage from the backend', () async {
     final adapter = _StubAdapter((options) {
       expect(options.path, '/health');
+      expect(options.headers['Authorization'], 'Bearer health-token');
       return ResponseBody.fromString(
         '{"status":"ok","database":"ok","storage":"ok","available_bytes":2048}',
         200,
@@ -16,8 +17,12 @@ void main() {
         },
       );
     });
-    final dio = Dio(BaseOptions(baseUrl: 'http://test.local'))
-      ..httpClientAdapter = adapter;
+    final dio = Dio(
+      BaseOptions(
+        baseUrl: 'http://test.local',
+        headers: const {'Authorization': 'Bearer health-token'},
+      ),
+    )..httpClientAdapter = adapter;
 
     final health = await HomeApiService(dio: dio).getHealth();
 

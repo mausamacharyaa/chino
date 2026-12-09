@@ -78,9 +78,7 @@ class _MediaViewerPageState extends State<MediaViewerPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: Text(widget.item.filename)),
-      body: Center(
-        child: _isVideo ? _buildVideo() : _buildPhoto(),
-      ),
+      body: Center(child: _isVideo ? _buildVideo() : _buildPhoto()),
     );
   }
 

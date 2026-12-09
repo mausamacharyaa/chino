@@ -19,11 +19,9 @@ abstract interface class AuthController extends Listenable {
 }
 
 class AuthSessionController extends ChangeNotifier implements AuthController {
-  AuthSessionController({
-    Dio? dio,
-    FlutterSecureStorage? secureStorage,
-  }) : dio = dio ?? ApiClient().dio,
-       _secureStorage = secureStorage ?? const FlutterSecureStorage() {
+  AuthSessionController({Dio? dio, FlutterSecureStorage? secureStorage})
+    : dio = dio ?? ApiClient().dio,
+      _secureStorage = secureStorage ?? const FlutterSecureStorage() {
     _authApiService = AuthApiService(dio: this.dio);
   }
 

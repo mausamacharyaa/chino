@@ -67,7 +67,9 @@ void main() {
         'PUT /albums/album-id/media/media-id' ||
         'DELETE /albums/album-id/media/media-id' ||
         'PUT /albums/album-id/order' => '',
-        _ => throw StateError('Unexpected request: ${options.method} ${options.path}'),
+        _ => throw StateError(
+          'Unexpected request: ${options.method} ${options.path}',
+        ),
       };
       final statusCode = response.isEmpty ? 204 : 200;
       return ResponseBody.fromString(
@@ -87,23 +89,23 @@ void main() {
     expect(albums.single.name, 'Shared');
     expect((await service.createAlbum('Shared')).mediaCount, 1);
     expect((await service.renameAlbum('album-id', 'Shared')).id, 'album-id');
-    expect((await service.getAlbumMedia('album-id')).single.uploaderEmail, 'first@example.com');
+    expect(
+      (await service.getAlbumMedia('album-id')).single.uploaderEmail,
+      'first@example.com',
+    );
     await service.addMediaToAlbum('album-id', 'media-id');
     await service.removeMediaFromAlbum('album-id', 'media-id');
     await service.reorderAlbumMedia('album-id', ['media-id']);
 
-    expect(
-      requests,
-      [
-        'GET /albums',
-        'POST /albums',
-        'PATCH /albums/album-id',
-        'GET /albums/album-id/media',
-        'PUT /albums/album-id/media/media-id',
-        'DELETE /albums/album-id/media/media-id',
-        'PUT /albums/album-id/order',
-      ],
-    );
+    expect(requests, [
+      'GET /albums',
+      'POST /albums',
+      'PATCH /albums/album-id',
+      'GET /albums/album-id/media',
+      'PUT /albums/album-id/media/media-id',
+      'DELETE /albums/album-id/media/media-id',
+      'PUT /albums/album-id/order',
+    ]);
   });
 }
 

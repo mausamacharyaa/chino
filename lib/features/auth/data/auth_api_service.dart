@@ -41,10 +41,7 @@ class AuthToken {
         user is! Map<String, dynamic>) {
       throw const FormatException('Invalid sign-in response.');
     }
-    return AuthToken(
-      accessToken: accessToken,
-      user: AuthUser.fromJson(user),
-    );
+    return AuthToken(accessToken: accessToken, user: AuthUser.fromJson(user));
   }
 }
 
@@ -56,10 +53,7 @@ class AuthApiService {
   Future<AuthToken> login(String email, String password) =>
       _authenticate(email, password);
 
-  Future<AuthToken> _authenticate(
-    String email,
-    String password,
-  ) async {
+  Future<AuthToken> _authenticate(String email, String password) async {
     try {
       final response = await _dio.post<Map<String, dynamic>>(
         '/auth/login',
@@ -76,7 +70,9 @@ class AuthApiService {
         statusCode: error.response?.statusCode,
       );
     } on FormatException {
-      throw const AuthApiException('The server returned invalid account information.');
+      throw const AuthApiException(
+        'The server returned invalid account information.',
+      );
     }
   }
 

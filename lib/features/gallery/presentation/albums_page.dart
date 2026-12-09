@@ -79,44 +79,16 @@ class _AlbumsPageState extends State<AlbumsPage> {
   }
 
   Future<String?> _askForName({String initialName = ''}) async {
-    final controller = TextEditingController(text: initialName);
-    final name = await showDialog<String>(
+    return showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(initialName.isEmpty ? 'Create album' : 'Rename album'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          maxLength: 100,
-          decoration: const InputDecoration(labelText: 'Album name'),
-          onSubmitted: (value) {
-            if (value.trim().isNotEmpty) Navigator.pop(context, value.trim());
-          },
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (controller.text.trim().isNotEmpty) {
-                Navigator.pop(context, controller.text.trim());
-              }
-            },
-            child: const Text('Save'),
-          ),
-        ],
-      ),
+      builder: (context) => _AlbumNameDialog(initialName: initialName),
     );
-    controller.dispose();
-    return name;
   }
 
   void _showMessage(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _openAlbum(Album album) async {
@@ -186,7 +158,8 @@ class _AlbumsPageState extends State<AlbumsPage> {
                       SizedBox(height: 100),
                       _AlbumsMessage(
                         title: 'No albums yet',
-                        message: 'Create an album to organize shared photos and videos.',
+                        message:
+                            'Create an album to organize shared photos and videos.',
                       ),
                     ],
                   ),
@@ -247,6 +220,53 @@ class AlbumDetailPage extends StatefulWidget {
   State<AlbumDetailPage> createState() => _AlbumDetailPageState();
 }
 
+class _AlbumNameDialog extends StatefulWidget {
+  const _AlbumNameDialog({required this.initialName});
+
+  final String initialName;
+
+  @override
+  State<_AlbumNameDialog> createState() => _AlbumNameDialogState();
+}
+
+class _AlbumNameDialogState extends State<_AlbumNameDialog> {
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.initialName,
+  );
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final name = _controller.text.trim();
+    if (name.isNotEmpty) Navigator.pop(context, name);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.initialName.isEmpty ? 'Create album' : 'Rename album'),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        maxLength: 100,
+        decoration: const InputDecoration(labelText: 'Album name'),
+        onSubmitted: (_) => _save(),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(onPressed: _save, child: const Text('Save')),
+      ],
+    );
+  }
+}
+
 class _AlbumDetailPageState extends State<AlbumDetailPage> {
   List<MediaItem> _media = [];
   bool _isLoading = true;
@@ -287,10 +307,8 @@ class _AlbumDetailPageState extends State<AlbumDetailPage> {
       final currentIds = _media.map((item) => item.id).toSet();
       final selectedIds = await showDialog<Set<String>>(
         context: context,
-        builder: (context) => _AlbumMediaPicker(
-          media: available,
-          selectedIds: currentIds,
-        ),
+        builder: (context) =>
+            _AlbumMediaPicker(media: available, selectedIds: currentIds),
       );
       if (selectedIds == null) return;
       setState(() => _isSaving = true);
@@ -311,9 +329,9 @@ class _AlbumDetailPageState extends State<AlbumDetailPage> {
       await _loadMedia();
     } on MediaApiException catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(error.message)),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(error.message)));
         await _loadMedia();
       }
     } finally {
@@ -337,7 +355,6 @@ class _AlbumDetailPageState extends State<AlbumDetailPage> {
   }
 
   Future<void> _reorder(int oldIndex, int newIndex) async {
-    if (newIndex > oldIndex) newIndex--;
     final reordered = List<MediaItem>.of(_media);
     final item = reordered.removeAt(oldIndex);
     reordered.insert(newIndex, item);
@@ -349,9 +366,9 @@ class _AlbumDetailPageState extends State<AlbumDetailPage> {
       );
     } on MediaApiException catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.message)),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.message)));
       await _loadMedia();
     }
   }
@@ -366,9 +383,9 @@ class _AlbumDetailPageState extends State<AlbumDetailPage> {
       setState(() => _media.removeWhere((media) => media.id == item.id));
     } on MediaApiException catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(error.message)),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(error.message)));
       }
     }
   }
@@ -413,7 +430,8 @@ class _AlbumDetailPageState extends State<AlbumDetailPage> {
           : ReorderableListView.builder(
               padding: const EdgeInsets.only(bottom: 24),
               itemCount: _media.length,
-              onReorder: _reorder,
+              onReorderItem: (oldIndex, newIndex) =>
+                  unawaited(_reorder(oldIndex, newIndex)),
               itemBuilder: (context, index) {
                 final item = _media[index];
                 final uploadedAt = MaterialLocalizations.of(
@@ -475,10 +493,7 @@ class _AlbumDetailPageState extends State<AlbumDetailPage> {
 }
 
 class _AlbumMediaPicker extends StatefulWidget {
-  const _AlbumMediaPicker({
-    required this.media,
-    required this.selectedIds,
-  });
+  const _AlbumMediaPicker({required this.media, required this.selectedIds});
 
   final List<MediaItem> media;
   final Set<String> selectedIds;

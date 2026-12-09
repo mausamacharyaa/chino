@@ -66,11 +66,15 @@ class MediaApiService {
       final response = await _dio.get<List<dynamic>>('/albums');
       final data = response.data;
       if (data == null) {
-        throw const FormatException('Backend returned an empty album response.');
+        throw const FormatException(
+          'Backend returned an empty album response.',
+        );
       }
       return data.map((item) {
         if (item is! Map<String, dynamic>) {
-          throw const FormatException('Backend returned invalid album information.');
+          throw const FormatException(
+            'Backend returned invalid album information.',
+          );
         }
         return Album.fromJson(item);
       }).toList();
@@ -80,7 +84,9 @@ class MediaApiService {
         statusCode: error.response?.statusCode,
       );
     } on FormatException {
-      throw const MediaApiException('The server returned invalid album information.');
+      throw const MediaApiException(
+        'The server returned invalid album information.',
+      );
     }
   }
 
@@ -101,7 +107,9 @@ class MediaApiService {
           : await _dio.patch<Map<String, dynamic>>(path, data: {'name': name});
       final data = response.data;
       if (data == null) {
-        throw const FormatException('Backend returned an empty album response.');
+        throw const FormatException(
+          'Backend returned an empty album response.',
+        );
       }
       return Album.fromJson(data);
     } on DioException catch (error) {
@@ -110,7 +118,9 @@ class MediaApiService {
         statusCode: error.response?.statusCode,
       );
     } on FormatException {
-      throw const MediaApiException('The server returned invalid album information.');
+      throw const MediaApiException(
+        'The server returned invalid album information.',
+      );
     }
   }
 
@@ -119,11 +129,15 @@ class MediaApiService {
       final response = await _dio.get<List<dynamic>>('/albums/$albumId/media');
       final data = response.data;
       if (data == null) {
-        throw const FormatException('Backend returned an empty album media response.');
+        throw const FormatException(
+          'Backend returned an empty album media response.',
+        );
       }
       return data.map((item) {
         if (item is! Map<String, dynamic>) {
-          throw const FormatException('Backend returned invalid media information.');
+          throw const FormatException(
+            'Backend returned invalid media information.',
+          );
         }
         return MediaItem.fromJson(item);
       }).toList();
@@ -133,7 +147,9 @@ class MediaApiService {
         statusCode: error.response?.statusCode,
       );
     } on FormatException {
-      throw const MediaApiException('The server returned invalid media information.');
+      throw const MediaApiException(
+        'The server returned invalid media information.',
+      );
     }
   }
 

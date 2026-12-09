@@ -116,14 +116,14 @@ class GalleryPageState extends State<GalleryPage> {
     try {
       final destination = await widget.mediaApiService.downloadMedia(item);
       if (!mounted || destination == null) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Saved ${item.filename}')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Saved ${item.filename}')));
     } on MediaApiException catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.message)),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.message)));
     }
   }
 
@@ -152,14 +152,14 @@ class GalleryPageState extends State<GalleryPage> {
       await widget.mediaApiService.deleteMedia(item.id);
       if (!mounted) return;
       setState(() => _media.removeWhere((media) => media.id == item.id));
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Deleted ${item.filename}')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Deleted ${item.filename}')));
     } on MediaApiException catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.message)),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.message)));
     }
   }
 
@@ -207,7 +207,8 @@ class GalleryPageState extends State<GalleryPage> {
                       SizedBox(height: 120),
                       _GalleryMessage(
                         title: 'No media yet',
-                        message: 'Files stored on your server will appear here.',
+                        message:
+                            'Files stored on your server will appear here.',
                       ),
                     ],
                   ),
@@ -257,9 +258,8 @@ class GalleryPageState extends State<GalleryPage> {
                                       widget.mediaApiService.downloadUrl(
                                         item.id,
                                       ),
-                                      headers: widget
-                                          .mediaApiService
-                                          .requestHeaders,
+                                      headers:
+                                          widget.mediaApiService.requestHeaders,
                                       width: 52,
                                       height: 52,
                                       fit: BoxFit.cover,

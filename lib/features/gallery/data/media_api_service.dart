@@ -20,9 +20,20 @@ class MediaApiService {
 
   final Dio _dio;
 
-  Future<List<MediaItem>> getMedia() async {
+  Map<String, String> get requestHeaders {
+    final authorization = _dio.options.headers['Authorization'];
+    if (authorization is String) {
+      return {'Authorization': authorization};
+    }
+    return const {};
+  }
+
+  Future<List<MediaItem>> getMedia({int limit = 30, int offset = 0}) async {
     try {
-      final response = await _dio.get<List<dynamic>>('/media');
+      final response = await _dio.get<List<dynamic>>(
+        '/media',
+        queryParameters: {'limit': limit, 'offset': offset},
+      );
       final data = response.data;
       if (data == null) {
         throw const FormatException(
@@ -45,6 +56,53 @@ class MediaApiService {
     } on FormatException {
       throw const MediaApiException(
         'The server returned invalid media information.',
+      );
+    }
+  }
+
+  Future<Uri?> downloadMedia(MediaItem item) async {
+    if (!FilePicker.supportsSaveFileFromStream) {
+      throw const MediaApiException(
+        'Downloading files is not supported on this device.',
+      );
+    }
+    try {
+      final response = await _dio.get<ResponseBody>(
+        '/media/${item.id}/download',
+        options: Options(responseType: ResponseType.stream),
+      );
+      final body = response.data;
+      if (body == null) {
+        throw const FormatException('The server returned an empty file.');
+      }
+      return await FilePicker.saveFileFromStream(
+        fileName: item.filename,
+        data: body.stream,
+        mimeType: item.contentType,
+      );
+    } on DioException catch (error) {
+      throw MediaApiException(
+        _messageFor(error),
+        statusCode: error.response?.statusCode,
+      );
+    } on FormatException {
+      throw const MediaApiException('The server returned an invalid file.');
+    } on PlatformException catch (error) {
+      throw MediaApiException('Could not save the file: ${error.message}');
+    } on UnsupportedError {
+      throw const MediaApiException(
+        'Downloading files is not supported on this device.',
+      );
+    }
+  }
+
+  Future<void> deleteMedia(String mediaId) async {
+    try {
+      await _dio.delete<void>('/media/$mediaId');
+    } on DioException catch (error) {
+      throw MediaApiException(
+        _messageFor(error),
+        statusCode: error.response?.statusCode,
       );
     }
   }
@@ -107,6 +165,12 @@ class MediaApiService {
     }
     if (statusCode == 415) {
       return 'This file type is not supported.';
+    }
+    if (statusCode == 401) {
+      return 'Your sign-in has expired. Please sign in again.';
+    }
+    if (statusCode == 404) {
+      return 'This media is no longer available.';
     }
     if (statusCode != null && statusCode >= 500) {
       return 'The TogetherCloud server could not complete the request.';

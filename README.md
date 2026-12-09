@@ -3,7 +3,8 @@
 TogetherCloud is a Flutter client for a self-hosted media application. It
 connects to a local FastAPI service, uploads image and video originals to the
 server's filesystem, and stores media metadata in SQLite. Album and account
-APIs are not implemented yet.
+management features are limited, but email/password accounts protect each
+user's media.
 
 ## Run the backend
 

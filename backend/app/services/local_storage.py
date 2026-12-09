@@ -17,6 +17,12 @@ class StoredObject:
     size_bytes: int
 
 
+@dataclass(frozen=True)
+class StagedDeletion:
+    storage_id: str
+    temporary_path: Path
+
+
 class LocalStorageService:
     def __init__(self, root: Path) -> None:
         self.root = root.expanduser().resolve()
@@ -74,6 +80,28 @@ class LocalStorageService:
         if path.is_symlink():
             raise ValueError("Storage object must not be a symbolic link.")
         path.unlink()
+
+    def stage_delete(self, storage_id: str) -> StagedDeletion:
+        path = self._path_for_id(storage_id)
+        if path.is_symlink():
+            raise ValueError("Storage object must not be a symbolic link.")
+
+        resolved_path = path.resolve(strict=True)
+        if resolved_path.parent != self.root or not resolved_path.is_file():
+            raise FileNotFoundError("Storage object was not found.")
+
+        temporary_path = self.root / f".{storage_id}.{uuid4().hex}.deleting"
+        resolved_path.replace(temporary_path)
+        return StagedDeletion(storage_id=storage_id, temporary_path=temporary_path)
+
+    def restore_delete(self, staged: StagedDeletion) -> None:
+        destination = self._path_for_id(staged.storage_id)
+        if destination.exists():
+            raise FileExistsError("Storage object already exists.")
+        staged.temporary_path.replace(destination)
+
+    def finalize_delete(self, staged: StagedDeletion) -> None:
+        staged.temporary_path.unlink()
 
     def available_bytes(self) -> int:
         return shutil.disk_usage(self.root).free

@@ -1,5 +1,6 @@
 import 'package:chino/features/gallery/data/media_api_service.dart';
 import 'package:chino/features/gallery/data/media_item.dart';
+import 'package:chino/features/auth/data/auth_controller.dart';
 import 'package:chino/features/home/data/backend_health.dart';
 import 'package:chino/features/home/data/home_repository.dart';
 import 'package:chino/main.dart';
@@ -22,9 +23,7 @@ class _FakeHomeRepository implements HomeRepository {
 }
 
 void main() {
-  testWidgets('Home dashboard renders live storage and empty recent media', (
-    WidgetTester tester,
-  ) async {
+  testWidgets('Home dashboard renders live storage and empty recent media', (WidgetTester tester) async {
     await tester.pumpWidget(_testApp());
     await tester.pumpAndSettle();
 
@@ -35,17 +34,11 @@ void main() {
     expect(find.text('12.8 GB'), findsNothing);
     expect(find.text('Quick actions'), findsOneWidget);
     expect(find.text('Recent'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('No recent media'),
-      300,
-      scrollable: find.byType(Scrollable).first,
-    );
+    await tester.scrollUntilVisible(find.text('No recent media'), 300, scrollable: find.byType(Scrollable).first);
     expect(find.text('No recent media'), findsOneWidget);
   });
 
-  testWidgets('Gallery, Albums, and Profile open without a popup', (
-    WidgetTester tester,
-  ) async {
+  testWidgets('Gallery, Albums, and Profile open without a popup', (WidgetTester tester) async {
     await tester.pumpWidget(_testApp());
     await tester.pumpAndSettle();
 
@@ -66,9 +59,7 @@ void main() {
     expect(find.byType(SnackBar), findsNothing);
   });
 
-  testWidgets('Central upload button opens the upload screen and returns', (
-    WidgetTester tester,
-  ) async {
+  testWidgets('Central upload button opens the upload screen and returns', (WidgetTester tester) async {
     await tester.pumpWidget(_testApp());
     await tester.pumpAndSettle();
 
@@ -85,9 +76,7 @@ void main() {
     expect(find.text('Manage your account'), findsOneWidget);
   });
 
-  testWidgets('App uses the requested navy, white, and hot pink palette', (
-    WidgetTester tester,
-  ) async {
+  testWidgets('App uses the requested navy, white, and hot pink palette', (WidgetTester tester) async {
     await tester.pumpWidget(_testApp());
     await tester.pumpAndSettle();
 
@@ -97,68 +86,172 @@ void main() {
     expect(theme.scaffoldBackgroundColor, Colors.white);
   });
 
-  testWidgets(
-    'Upload selects multiple files, retries failures, and refreshes Gallery',
-    (WidgetTester tester) async {
-      final mediaApi = _FakeMediaApiService(failuresRemaining: 1);
-      await tester.pumpWidget(
-        _testApp(
-          mediaApiService: mediaApi,
-          mediaPicker: () async => [
-            _TestPlatformFile('first.mp4'),
-            _TestPlatformFile('second.mp4'),
-          ],
-        ),
-      );
-      await tester.pumpAndSettle();
+  testWidgets('Upload selects multiple files, retries failures, and refreshes Gallery', (WidgetTester tester) async {
+    final mediaApi = _FakeMediaApiService(failuresRemaining: 1);
+    await tester.pumpWidget(
+      _testApp(
+        mediaApiService: mediaApi,
+        mediaPicker: () async => [_TestPlatformFile('first.mp4'), _TestPlatformFile('second.mp4')],
+      ),
+    );
+    await tester.pumpAndSettle();
 
-      await tester.tap(find.byTooltip('Upload'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Select photos and videos'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Upload selected files'));
-      await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Upload'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Select photos and videos'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Upload selected files'));
+    await tester.pumpAndSettle();
 
-      expect(find.text('Server unavailable for this test.'), findsOneWidget);
-      expect(mediaApi.uploadedFilenames, ['second.mp4']);
-      await tester.tap(find.byTooltip('Retry upload'));
-      await tester.pumpAndSettle();
-      expect(mediaApi.uploadedFilenames, ['second.mp4', 'first.mp4']);
+    expect(find.text('Server unavailable for this test.'), findsOneWidget);
+    expect(mediaApi.uploadedFilenames, ['second.mp4']);
+    await tester.tap(find.byTooltip('Retry upload'));
+    await tester.pumpAndSettle();
+    expect(mediaApi.uploadedFilenames, ['second.mp4', 'first.mp4']);
 
-      await tester.tap(find.byIcon(Icons.arrow_back));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byIcon(Icons.grid_view_outlined));
-      await tester.pumpAndSettle();
-      expect(find.text('first.mp4'), findsOneWidget);
-      expect(find.text('second.mp4'), findsOneWidget);
-    },
-  );
+    await tester.tap(find.byIcon(Icons.arrow_back));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.grid_view_outlined));
+    await tester.pumpAndSettle();
+    expect(find.text('first.mp4'), findsOneWidget);
+    expect(find.text('second.mp4'), findsOneWidget);
+  });
+
+  testWidgets('Gallery lazily loads another media page', (WidgetTester tester) async {
+    final mediaApi = _FakeMediaApiService();
+    mediaApi.items.addAll(
+      List.generate(31, (index) => _mediaItem(id: index.toString().padLeft(32, '0'), filename: 'photo-$index.jpg')),
+    );
+    await tester.pumpWidget(_testApp(mediaApiService: mediaApi));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.grid_view_outlined));
+    await tester.pumpAndSettle();
+
+    await tester.drag(find.byType(ListView).last, const Offset(0, -1800));
+    await tester.pumpAndSettle();
+
+    expect(mediaApi.requestedOffsets, contains(30));
+    await tester.scrollUntilVisible(find.text('photo-30.jpg'), 300, scrollable: find.byType(Scrollable).last);
+    expect(find.text('photo-30.jpg'), findsOneWidget);
+  });
+
+  testWidgets('Gallery requires confirmation before deleting media', (WidgetTester tester) async {
+    final mediaApi = _FakeMediaApiService()
+      ..items.add(_mediaItem(id: '1'.padLeft(32, '0'), filename: 'keep-or-delete.png'));
+    await tester.pumpWidget(_testApp(mediaApiService: mediaApi));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.grid_view_outlined));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Media actions'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Delete media?'), findsOneWidget);
+    expect(find.text('keep-or-delete.png'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+    await tester.pumpAndSettle();
+
+    expect(mediaApi.deletedIds, ['1'.padLeft(32, '0')]);
+    expect(find.text('No media yet'), findsOneWidget);
+  });
+
+  testWidgets('Tapping a photo opens the authenticated full-screen viewer', (WidgetTester tester) async {
+    final mediaApi = _FakeMediaApiService()
+      ..dio.options.headers['Authorization'] = 'Bearer test-token'
+      ..items.add(_mediaItem(id: '2'.padLeft(32, '0'), filename: 'photo.jpg'));
+    await tester.pumpWidget(_testApp(mediaApiService: mediaApi));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.grid_view_outlined));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('photo.jpg'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(InteractiveViewer), findsOneWidget);
+    final image = tester.widget<Image>(find.byType(Image).last);
+    final networkImage = image.image as NetworkImage;
+    expect(networkImage.headers?['Authorization'], 'Bearer test-token');
+  });
 }
+
+MediaItem _mediaItem({required String id, required String filename}) => MediaItem(
+  id: id,
+  filename: filename,
+  mediaType: 'image',
+  contentType: 'image/jpeg',
+  sizeBytes: 120,
+  createdAt: DateTime.utc(2025),
+);
 
 Widget _testApp({MediaApiService? mediaApiService, MediaPicker? mediaPicker}) {
   return MyApp(
     healthRepository: const _FakeHomeRepository(),
     mediaApiService: mediaApiService ?? _FakeMediaApiService(),
     mediaPicker: mediaPicker,
+    authController: _FakeAuthController(),
   );
 }
 
-class _FakeMediaApiService extends MediaApiService {
-  _FakeMediaApiService({this.failuresRemaining = 0})
-    : super(dio: Dio(BaseOptions(baseUrl: 'http://test.local')));
+class _FakeAuthController extends ChangeNotifier implements AuthController {
+  @override
+  final Dio dio = Dio(BaseOptions(baseUrl: 'http://test.local'));
 
+  @override
+  bool isAuthenticated = true;
+
+  @override
+  String? email;
+
+  @override
+  Future<void> initialize() async {}
+
+  @override
+  Future<void> login(String email, String password) async {
+    this.email = email;
+    isAuthenticated = true;
+    notifyListeners();
+  }
+
+  @override
+  Future<void> register(String email, String password) => login(email, password);
+
+  @override
+  Future<void> logout() async {
+    isAuthenticated = false;
+    notifyListeners();
+  }
+}
+
+class _FakeMediaApiService extends MediaApiService {
+  factory _FakeMediaApiService({int failuresRemaining = 0}) {
+    final dio = Dio(BaseOptions(baseUrl: 'http://test.local'));
+    return _FakeMediaApiService._(dio, failuresRemaining);
+  }
+
+  _FakeMediaApiService._(this.dio, this.failuresRemaining) : super(dio: dio);
+
+  final Dio dio;
   int failuresRemaining;
   final List<String> uploadedFilenames = [];
+  final List<int> requestedOffsets = [];
+  final List<String> deletedIds = [];
   final List<MediaItem> items = [];
 
   @override
-  Future<List<MediaItem>> getMedia() async => List.of(items);
+  Future<List<MediaItem>> getMedia({int limit = 30, int offset = 0}) async {
+    requestedOffsets.add(offset);
+    return List.of(items.skip(offset).take(limit));
+  }
 
   @override
-  Future<MediaItem> uploadFile(
-    PlatformFile file, {
-    ProgressCallback? onSendProgress,
-  }) async {
+  Future<void> deleteMedia(String mediaId) async {
+    deletedIds.add(mediaId);
+    items.removeWhere((item) => item.id == mediaId);
+  }
+
+  @override
+  Future<MediaItem> uploadFile(PlatformFile file, {ProgressCallback? onSendProgress}) async {
     if (failuresRemaining > 0) {
       failuresRemaining--;
       throw const MediaApiException('Server unavailable for this test.');

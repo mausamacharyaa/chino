@@ -1,18 +1,20 @@
 import logging
 from collections.abc import Iterator
-from typing import BinaryIO
 from pathlib import PurePosixPath
+from typing import BinaryIO
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.api.routes.auth import get_current_user
 from app.database.session import get_db
 from app.models.media import MediaItem
+from app.models.user import User
 from app.schemas.media import MediaResponse
 from app.services.local_storage import local_storage
 
@@ -40,6 +42,7 @@ _CHUNK_SIZE = 64 * 1024
 def upload_media(
     file: UploadFile = File(...),
     database: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ) -> MediaItem:
     filename = _safe_filename(file.filename)
     extension = PurePosixPath(filename).suffix.lower()
@@ -84,6 +87,7 @@ def upload_media(
         media_type=media_type,
         content_type=expected_content_type,
         size_bytes=stored.size_bytes,
+        owner_id=current_user.id,
     )
     try:
         database.add(item)
@@ -102,12 +106,14 @@ def upload_media(
 
 @router.get("", response_model=list[MediaResponse])
 def list_media(
-    limit: int = Query(default=100, ge=1, le=500),
+    limit: int = Query(default=30, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
     database: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ) -> list[MediaItem]:
     statement = (
         select(MediaItem)
+        .where(MediaItem.owner_id == current_user.id)
         .order_by(MediaItem.created_at.desc(), MediaItem.id)
         .offset(offset)
         .limit(limit)
@@ -119,8 +125,14 @@ def list_media(
 def download_media(
     media_id: str,
     database: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ) -> StreamingResponse:
-    item = database.get(MediaItem, media_id)
+    item = database.scalar(
+        select(MediaItem).where(
+            MediaItem.id == media_id,
+            MediaItem.owner_id == current_user.id,
+        )
+    )
     if item is None:
         raise HTTPException(status_code=404, detail="Media not found.")
 
@@ -136,6 +148,53 @@ def download_media(
         media_type=item.content_type,
         headers={"Content-Disposition": f"attachment; filename*=UTF-8''{filename}"},
     )
+
+
+@router.delete("/{media_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_media(
+    media_id: str,
+    database: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> Response:
+    item = database.scalar(
+        select(MediaItem).where(
+            MediaItem.id == media_id,
+            MediaItem.owner_id == current_user.id,
+        )
+    )
+    if item is None:
+        raise HTTPException(status_code=404, detail="Media not found.")
+
+    try:
+        staged = local_storage.stage_delete(item.id)
+    except (FileNotFoundError, ValueError) as error:
+        logger.exception("Stored media is missing or invalid.")
+        raise HTTPException(status_code=404, detail="Media not found.") from error
+    except OSError as error:
+        logger.exception("Could not stage local media deletion.")
+        raise HTTPException(status_code=500, detail="The file could not be deleted.") from error
+
+    try:
+        database.delete(item)
+        database.commit()
+    except SQLAlchemyError as error:
+        database.rollback()
+        try:
+            local_storage.restore_delete(staged)
+        except OSError:
+            logger.exception("Could not restore a media file after delete rollback.")
+        logger.exception("Could not delete media metadata.")
+        raise HTTPException(status_code=500, detail="The media could not be deleted.") from error
+
+    try:
+        local_storage.finalize_delete(staged)
+    except OSError as error:
+        logger.exception("Could not remove staged media file after metadata deletion.")
+        raise HTTPException(
+            status_code=500,
+            detail="Media metadata was deleted, but local file cleanup failed.",
+        ) from error
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 def _safe_filename(filename: str | None) -> str:

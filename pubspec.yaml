@@ -39,6 +39,7 @@ dependencies:
   dio: ^5.11.1
   cached_network_image: ^4.0.3
   file_picker: ^13.6.0
+  flutter_secure_storage: ^11.2.0
 
 dev_dependencies:
   flutter_test:

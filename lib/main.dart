@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import 'features/auth/data/auth_api_service.dart';
+import 'features/auth/data/auth_controller.dart';
+import 'features/auth/presentation/sign_in_page.dart';
 import 'features/gallery/data/media_api_service.dart';
 import 'features/gallery/presentation/gallery_page.dart';
 import 'features/home/data/backend_health.dart';
@@ -11,12 +14,28 @@ void main() {
   runApp(const MyApp());
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key, this.healthRepository, this.mediaApiService, this.mediaPicker});
+class MyApp extends StatefulWidget {
+  const MyApp({
+    super.key,
+    this.healthRepository,
+    this.mediaApiService,
+    this.mediaPicker,
+    this.authController,
+  });
 
   final HomeRepository? healthRepository;
   final MediaApiService? mediaApiService;
   final MediaPicker? mediaPicker;
+  final AuthController? authController;
+
+  @override
+  State<MyApp> createState() => _MyAppState();
+}
+
+class _MyAppState extends State<MyApp> {
+  late final AuthController _authController =
+      widget.authController ?? AuthSessionController();
+  late Future<void> _initialization = _authController.initialize();
 
   @override
   Widget build(BuildContext context) {
@@ -41,21 +60,87 @@ class MyApp extends StatelessWidget {
         scaffoldBackgroundColor: Colors.white,
         textTheme: const TextTheme(headlineMedium: TextStyle(fontWeight: FontWeight.w700, letterSpacing: -0.5)),
       ),
-      home: HomeDashboard(
-        healthRepository: healthRepository,
-        mediaApiService: mediaApiService,
-        mediaPicker: mediaPicker,
+      home: FutureBuilder<void>(
+        future: _initialization,
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return _AuthInitializationError(
+              message: snapshot.error is AuthApiException
+                  ? snapshot.error.toString()
+                  : 'Could not load saved sign-in information.',
+              onRetry: () => setState(
+                () => _initialization = _authController.initialize(),
+              ),
+            );
+          }
+          if (snapshot.connectionState != ConnectionState.done) {
+            return const Scaffold(
+              body: Center(child: CircularProgressIndicator()),
+            );
+          }
+          return AnimatedBuilder(
+            animation: _authController,
+            builder: (context, _) {
+              if (!_authController.isAuthenticated) {
+                return SignInPage(authController: _authController);
+              }
+              return HomeDashboard(
+                healthRepository: widget.healthRepository,
+                mediaApiService: widget.mediaApiService,
+                mediaPicker: widget.mediaPicker,
+                authController: _authController,
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _AuthInitializationError extends StatelessWidget {
+  const _AuthInitializationError({
+    required this.message,
+    required this.onRetry,
+  });
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.lock_outline_rounded, size: 44),
+              const SizedBox(height: 12),
+              Text(message, textAlign: TextAlign.center),
+              TextButton(onPressed: onRetry, child: const Text('Retry')),
+            ],
+          ),
+        ),
       ),
     );
   }
 }
 
 class HomeDashboard extends StatefulWidget {
-  const HomeDashboard({super.key, this.healthRepository, this.mediaApiService, this.mediaPicker});
+  const HomeDashboard({
+    super.key,
+    this.healthRepository,
+    this.mediaApiService,
+    this.mediaPicker,
+    this.authController,
+  });
 
   final HomeRepository? healthRepository;
   final MediaApiService? mediaApiService;
   final MediaPicker? mediaPicker;
+  final AuthController? authController;
 
   @override
   State<HomeDashboard> createState() => _HomeDashboardState();
@@ -72,7 +157,9 @@ class _HomeDashboardState extends State<HomeDashboard> {
   void initState() {
     super.initState();
     _healthRepository = widget.healthRepository ?? ApiHomeRepository(HomeApiService());
-    _mediaApiService = widget.mediaApiService ?? MediaApiService();
+    _mediaApiService =
+        widget.mediaApiService ??
+        MediaApiService(dio: widget.authController?.dio);
     _healthFuture = _healthRepository.getHealth();
   }
 
@@ -104,7 +191,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
             ),
             GalleryPage(key: _galleryKey, mediaApiService: _mediaApiService),
             const _AlbumsPage(),
-            const _ProfilePage(),
+            _ProfilePage(authController: widget.authController),
           ],
         ),
       ),
@@ -296,7 +383,9 @@ class _AlbumsPage extends StatelessWidget {
 }
 
 class _ProfilePage extends StatelessWidget {
-  const _ProfilePage();
+  const _ProfilePage({this.authController});
+
+  final AuthController? authController;
 
   @override
   Widget build(BuildContext context) {
@@ -315,10 +404,14 @@ class _ProfilePage extends StatelessWidget {
             child: const Icon(Icons.person_outline_rounded, color: Colors.white, size: 38),
           ),
           const SizedBox(height: 14),
-          Text('Your account', textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleLarge),
+          Text(
+            authController?.email ?? 'Your account',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
           const SizedBox(height: 4),
           Text(
-            'Account details will appear here when sign-in is available.',
+            'Your media is private to this account.',
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: colorScheme.onSurfaceVariant),
           ),
@@ -328,6 +421,24 @@ class _ProfilePage extends StatelessWidget {
           const _ProfileOption(icon: Icons.notifications_none_rounded, title: 'Notifications'),
           const _ProfileOption(icon: Icons.settings_outlined, title: 'Settings'),
           const _ProfileOption(icon: Icons.help_outline_rounded, title: 'Help and support'),
+          if (authController != null) ...[
+            const SizedBox(height: 20),
+            OutlinedButton.icon(
+              onPressed: () async {
+                try {
+                  await authController!.logout();
+                } on AuthApiException catch (error) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(error.message)),
+                    );
+                  }
+                }
+              },
+              icon: const Icon(Icons.logout_rounded),
+              label: const Text('Sign out'),
+            ),
+          ],
         ],
       ),
     );

@@ -1,60 +1,85 @@
-# TogetherCloud
+Chino ☁️
 
-TogetherCloud is a Flutter client for a self-hosted shared gallery for exactly
-two accounts. Both users can upload, view, download, delete, and organize shared
-photos and videos in albums. FastAPI authenticates all application APIs; SQLite
-stores account, media, and album metadata, and original files stay on the
-server's local filesystem.
+Your memories. Your private cloud. Your people.
 
-There is no public registration. Provision the two accounts locally using the
-one-time setup utility before signing in. See
-[backend/README.md](backend/README.md) for safe setup, migration, and Tailscale
-access instructions.
+Chino is a private, self-hosted photo and video sharing application built with Flutter and FastAPI. It provides a shared space for two authorized users to upload, view, download, organize, and manage their memories.
 
-## Run the backend
+Unlike traditional cloud storage services, Chino is designed to store original media on your own hardware, giving you greater control over your files and privacy.
 
-From the repository root in PowerShell:
+📱 Download
 
-```powershell
-backend\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port 8000 --reload
-```
+Latest Release: v1.0.0
 
-The backend uses SQLite and stores originals under `backend\storage` by
-default. See [backend/README.md](backend/README.md) for setup and testing.
+"⬇️ Download Chino for Android" (YOUR_GITHUB_RELEASE_URL)
 
-## Run the Flutter app
+Download the "app-release.apk" file from the release assets and install it on your Android device.
 
-Desktop, web, and iOS Simulator default to `http://127.0.0.1:8000`.
+«Note: Chino requires its backend server to be running and accessible. Installing the APK alone does not provide cloud storage.»
 
-Android Emulator defaults to the host's emulator gateway at
-`http://10.0.2.2:8000`. A physical Android device must use the computer's
-reachable LAN address instead, for example:
+✨ Features
 
-```powershell
-flutter run --dart-define=API_BASE_URL=http://192.168.1.20:8000
-```
+- Private Authentication – Separate login credentials for two authorized users.
+- Shared Gallery – Both users can access the same collection of uploaded photos and videos.
+- Media Uploads – Upload photos and videos directly from your device.
+- Media Downloads – Download shared media to your phone.
+- Shared Albums – Create and manage albums together.
+- Self-Hosted Storage – Original media files are stored on your own storage hardware.
+- Private Access – Protected backend endpoints require authentication.
 
-Replace the example address with the computer's LAN IP. Keep the computer and
-phone on the same trusted network and allow the backend port through the
-computer's firewall. Do not expose the development server to the public
-internet.
+🛠️ Tech Stack
 
-For Flutter web, use the configured local CORS port:
+Technology| Purpose
+Flutter & Dart| Mobile application
+Python| Backend development
+FastAPI| REST API
+SQLite| Database
+SQLAlchemy| Database management
+JWT| Authentication
+Argon2| Password hashing
+Local Filesystem| Original media storage
 
-```powershell
-flutter run -d chrome --web-port 5000 --dart-define=API_BASE_URL=http://127.0.0.1:8000
-```
+🏗️ Architecture
 
-Override `API_BASE_URL` with `--dart-define` if your setup uses another server
-address. Android cleartext HTTP is enabled for debug builds only; use HTTPS for
-release builds.
+Chino uses a client-server architecture.
 
-## Verify
+- Frontend: Flutter Android application.
+- Backend: Python FastAPI server.
+- Database: SQLite stores account information, media metadata, and album information.
+- Storage: Original photos and videos are stored on the host machine's filesystem.
 
-```powershell
-flutter analyze
-flutter test
-Push-Location backend
-.\.venv\Scripts\python.exe -m pytest tests
-Pop-Location
-```
+The mobile application communicates with the backend to upload, retrieve, and manage media.
+
+🔒 Privacy & Security
+
+- Access is restricted to two provisioned user accounts.
+- Passwords are stored as secure hashes.
+- Protected API endpoints require authentication.
+- Original media is stored on personal hardware rather than GitHub.
+- Database files, uploaded media, and environment secrets should never be committed to the public repository.
+
+Remote access requires a secure network connection to the host server. The backend should not be exposed directly to the public internet.
+
+🚀 Project Status
+
+Version: 1.0.0
+Platform: Android
+Development Status: Initial release
+
+⚙️ Important Requirements
+
+- A running Chino backend server.
+- A configured media storage directory.
+- Network connectivity between the mobile application and backend.
+- Two provisioned user accounts.
+
+The host machine must remain online and the backend must be running for the application to access its stored media.
+
+👨‍💻 Developer
+
+Mausam Sharma
+
+Built with Flutter, Python, and a little love for keeping memories together. ❤️
+
+---
+
+Chino – A private space for the moments that matter.

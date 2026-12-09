@@ -38,22 +38,15 @@ void main() {
     expect(find.text('No recent media'), findsOneWidget);
   });
 
-  testWidgets('New users can register before opening the private app', (
-    WidgetTester tester,
-  ) async {
-    await tester.pumpWidget(
-      _testApp(authController: _FakeAuthController(isAuthenticated: false)),
-    );
+  testWidgets('New users can register before opening the private app', (WidgetTester tester) async {
+    await tester.pumpWidget(_testApp(authController: _FakeAuthController(isAuthenticated: false)));
     await tester.pumpAndSettle();
     expect(find.text('Sign in to TogetherCloud'), findsOneWidget);
 
     await tester.tap(find.text('New to TogetherCloud? Create an account'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField).first, 'new@example.com');
-    await tester.enterText(
-      find.byType(TextFormField).last,
-      'a-strong-password-123',
-    );
+    await tester.enterText(find.byType(TextFormField).last, 'a-strong-password-123');
     await tester.tap(find.text('Create account'));
     await tester.pumpAndSettle();
 
@@ -179,13 +172,8 @@ void main() {
     expect(find.text('No media yet'), findsOneWidget);
   });
 
-  testWidgets('Gallery can download the original file', (
-    WidgetTester tester,
-  ) async {
-    final mediaApi = _FakeMediaApiService()
-      ..items.add(
-        _mediaItem(id: '3'.padLeft(32, '0'), filename: 'original.png'),
-      );
+  testWidgets('Gallery can download the original file', (WidgetTester tester) async {
+    final mediaApi = _FakeMediaApiService()..items.add(_mediaItem(id: '3'.padLeft(32, '0'), filename: 'original.png'));
     await tester.pumpWidget(_testApp(mediaApiService: mediaApi));
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.grid_view_outlined));
@@ -227,11 +215,7 @@ MediaItem _mediaItem({required String id, required String filename}) => MediaIte
   createdAt: DateTime.utc(2025),
 );
 
-Widget _testApp({
-  MediaApiService? mediaApiService,
-  MediaPicker? mediaPicker,
-  AuthController? authController,
-}) {
+Widget _testApp({MediaApiService? mediaApiService, MediaPicker? mediaPicker, AuthController? authController}) {
   return MyApp(
     healthRepository: const _FakeHomeRepository(),
     mediaApiService: mediaApiService ?? _FakeMediaApiService(),

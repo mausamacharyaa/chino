@@ -6,13 +6,14 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile, status
 from fastapi.responses import StreamingResponse
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.core.config import settings
 from app.api.routes.auth import get_current_user
 from app.database.session import get_db
+from app.models.album import AlbumMedia
 from app.models.media import MediaItem
 from app.models.user import User
 from app.schemas.media import MediaResponse
@@ -87,7 +88,8 @@ def upload_media(
         media_type=media_type,
         content_type=expected_content_type,
         size_bytes=stored.size_bytes,
-        owner_id=current_user.id,
+        uploader_id=current_user.id,
+        uploader=current_user,
     )
     try:
         database.add(item)
@@ -113,7 +115,7 @@ def list_media(
 ) -> list[MediaItem]:
     statement = (
         select(MediaItem)
-        .where(MediaItem.owner_id == current_user.id)
+        .options(selectinload(MediaItem.uploader))
         .order_by(MediaItem.created_at.desc(), MediaItem.id)
         .offset(offset)
         .limit(limit)
@@ -130,7 +132,6 @@ def download_media(
     item = database.scalar(
         select(MediaItem).where(
             MediaItem.id == media_id,
-            MediaItem.owner_id == current_user.id,
         )
     )
     if item is None:
@@ -159,7 +160,6 @@ def delete_media(
     item = database.scalar(
         select(MediaItem).where(
             MediaItem.id == media_id,
-            MediaItem.owner_id == current_user.id,
         )
     )
     if item is None:
@@ -175,6 +175,9 @@ def delete_media(
         raise HTTPException(status_code=500, detail="The file could not be deleted.") from error
 
     try:
+        database.execute(
+            delete(AlbumMedia).where(AlbumMedia.media_id == item.id)
+        )
         database.delete(item)
         database.commit()
     except SQLAlchemyError as error:

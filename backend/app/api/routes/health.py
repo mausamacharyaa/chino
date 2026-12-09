@@ -1,12 +1,14 @@
 import logging
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.api.routes.auth import get_current_user
 from app.database.session import engine
+from app.models.user import User
 from app.services.local_storage import local_storage
 
 router = APIRouter()
@@ -21,7 +23,7 @@ class HealthResponse(BaseModel):
 
 
 @router.get("/health", response_model=HealthResponse, tags=["health"])
-def health_check() -> HealthResponse:
+def health_check(current_user: User = Depends(get_current_user)) -> HealthResponse:
     try:
         with engine.connect() as connection:
             connection.execute(text("SELECT 1"))

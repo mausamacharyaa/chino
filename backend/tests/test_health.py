@@ -7,6 +7,19 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.main import app
 from app.api.routes import health
+from app.api.routes.auth import get_current_user
+from app.models.user import User
+
+
+@pytest.fixture
+def health_auth():
+    app.dependency_overrides[get_current_user] = lambda: User(
+        id="d" * 32,
+        email="health@example.com",
+        password_hash="test-hash",
+    )
+    yield
+    app.dependency_overrides.clear()
 
 
 def _get_health_response() -> httpx.Response:
@@ -21,7 +34,13 @@ def _get_health_response() -> httpx.Response:
     return asyncio.run(get_health_response())
 
 
-def test_health_reports_database_and_storage_status() -> None:
+def test_health_requires_authentication() -> None:
+    response = _get_health_response()
+
+    assert response.status_code == 401
+
+
+def test_health_reports_database_and_storage_status(health_auth: None) -> None:
     response = _get_health_response()
 
     assert response.status_code == 200
@@ -55,6 +74,7 @@ def test_health_allows_configured_flutter_web_origin() -> None:
 
 
 def test_health_returns_sanitized_unavailable_response_when_database_fails(
+    health_auth: None,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     class FailedConnection:
@@ -74,6 +94,7 @@ def test_health_returns_sanitized_unavailable_response_when_database_fails(
 
 
 def test_health_returns_sanitized_unavailable_response_when_storage_fails(
+    health_auth: None,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     def fail_storage_probe() -> int:

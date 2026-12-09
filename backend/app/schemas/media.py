@@ -12,4 +12,5 @@ class MediaResponse(BaseModel):
     media_type: Literal["image", "video"]
     content_type: str
     size_bytes: int
+    uploader_email: str | None
     created_at: datetime

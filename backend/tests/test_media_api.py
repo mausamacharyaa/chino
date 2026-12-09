@@ -6,8 +6,10 @@ import httpx
 import pytest
 from sqlalchemy import create_engine, inspect, select
 from sqlalchemy.orm import Session, sessionmaker
+from pwdlib import PasswordHash
 
 from app.api.routes import media
+from app.bootstrap_users import provision_two_accounts
 from app.database.base import Base
 from app.database.session import get_db
 from app.main import app, initialize_database
@@ -23,6 +25,12 @@ _PNG = (
     b"\x18\xdd\x8d\xb4"
     b"\x00\x00\x00\x00IEND\xaeB`\x82"
 )
+_TEST_PASSWORD = "a-strong-password-123"
+_TEST_USERS = (
+    ("owner@example.com", "a" * 32),
+    ("second@example.com", "b" * 32),
+)
+_TEST_PASSWORD_HASH = PasswordHash.recommended().hash(_TEST_PASSWORD)
 
 
 @pytest.fixture
@@ -33,6 +41,14 @@ def media_client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Lo
     )
     Base.metadata.create_all(bind=test_engine)
     test_session = sessionmaker(bind=test_engine, autoflush=False, autocommit=False)
+    with test_session() as database:
+        database.add_all(
+            [
+                User(id=user_id, email=email, password_hash=_TEST_PASSWORD_HASH)
+                for email, user_id in _TEST_USERS
+            ]
+        )
+        database.commit()
 
     def override_get_db() -> Iterator[Session]:
         database = test_session()
@@ -63,13 +79,11 @@ def _request(method: str, path: str, **kwargs: object) -> httpx.Response:
     return asyncio.run(send_request())
 
 
-def _register_user(email: str) -> dict[str, str]:
+def _login_user(email: str) -> dict[str, str]:
     response = _request(
-        "POST",
-        "/auth/register",
-        json={"email": email, "password": "a-strong-password-123"},
+        "POST", "/auth/login", json={"email": email, "password": _TEST_PASSWORD}
     )
-    assert response.status_code == 201, response.text
+    assert response.status_code == 200, response.text
     return {"Authorization": f"Bearer {response.json()['access_token']}"}
 
 
@@ -77,7 +91,7 @@ def test_upload_persists_original_metadata_and_downloads_it(
     media_client: LocalStorageService,
 ) -> None:
     assert _request("GET", "/media").status_code == 401
-    headers = _register_user("owner@example.com")
+    headers = _login_user("owner@example.com")
     upload_response = _request(
         "POST",
         "/media/upload",
@@ -122,7 +136,7 @@ def test_upload_rejects_unsupported_and_oversized_files(
     media_client: LocalStorageService,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    headers = _register_user("limits@example.com")
+    headers = _login_user("owner@example.com")
     unsupported_response = _request(
         "POST",
         "/media/upload",
@@ -142,10 +156,10 @@ def test_upload_rejects_unsupported_and_oversized_files(
     assert list(media_client.root.iterdir()) == []
 
 
-def test_media_is_private_and_delete_removes_metadata_and_original_file(
+def test_media_is_shared_and_either_account_can_delete_it(
     media_client: LocalStorageService,
 ) -> None:
-    owner_headers = _register_user("first@example.com")
+    owner_headers = _login_user("owner@example.com")
     upload_response = _request(
         "POST",
         "/media/upload",
@@ -156,31 +170,28 @@ def test_media_is_private_and_delete_removes_metadata_and_original_file(
     media_id = upload_response.json()["id"]
     stored_path = media_client.root / media_id
 
-    other_headers = _register_user("second@example.com")
-    assert _request("GET", "/media", headers=other_headers).json() == []
+    other_headers = _login_user("second@example.com")
+    assert [
+        item["id"] for item in _request("GET", "/media", headers=other_headers).json()
+    ] == [media_id]
     assert _request(
         "GET",
         f"/media/{media_id}/download",
         headers=other_headers,
-    ).status_code == 404
-    assert _request(
-        "DELETE",
-        f"/media/{media_id}",
-        headers=other_headers,
-    ).status_code == 404
+    ).content == _PNG
     assert stored_path.is_file()
 
     delete_response = _request(
         "DELETE",
         f"/media/{media_id}",
-        headers=owner_headers,
+        headers=other_headers,
     )
     assert delete_response.status_code == 204
     assert not stored_path.exists()
     assert _request("GET", "/media", headers=owner_headers).json() == []
 
 
-def test_authentication_validates_credentials_and_migrates_existing_media(
+def test_authentication_migrates_existing_media_without_losing_metadata(
     tmp_path: Path,
 ) -> None:
     legacy_engine = create_engine(
@@ -203,35 +214,88 @@ def test_authentication_validates_credentials_and_migrates_existing_media(
 
     columns = {column["name"] for column in inspect(legacy_engine).get_columns("media")}
     assert "owner_id" in columns
+    assert "uploader_id" in columns
     with legacy_engine.connect() as connection:
         assert connection.exec_driver_sql("SELECT COUNT(*) FROM media").scalar_one() == 1
     legacy_engine.dispose()
 
 
 def test_registration_login_and_me_endpoints(media_client: LocalStorageService) -> None:
-    headers = _register_user("account@example.com")
+    headers = _login_user("owner@example.com")
     account = _request("GET", "/auth/me", headers=headers)
     assert account.status_code == 200
-    assert account.json()["email"] == "account@example.com"
+    assert account.json()["email"] == "owner@example.com"
+
+    assert _request("POST", "/auth/register", json={}).status_code == 404
+    assert _request("GET", "/health").status_code == 401
+    assert _request("GET", "/health", headers=headers).status_code == 200
+    assert _request("GET", "/docs").status_code == 404
+    assert _request("GET", "/openapi.json").status_code == 404
 
     invalid_login = _request(
         "POST",
         "/auth/login",
-        json={"email": "account@example.com", "password": "wrong-password"},
+        json={"email": "owner@example.com", "password": "wrong-password"},
     )
     assert invalid_login.status_code == 401
 
     login = _request(
         "POST",
         "/auth/login",
-        json={"email": "account@example.com", "password": "a-strong-password-123"},
+        json={"email": "owner@example.com", "password": _TEST_PASSWORD},
     )
     assert login.status_code == 200
     assert login.json()["token_type"] == "bearer"
 
-    duplicate = _request(
+    third_account = _request(
         "POST",
         "/auth/register",
         json={"email": "account@example.com", "password": "a-strong-password-123"},
     )
-    assert duplicate.status_code == 409
+    assert third_account.status_code == 404
+
+
+def test_bootstrap_creates_only_two_hashed_accounts_and_attributes_legacy_media(
+    tmp_path: Path,
+) -> None:
+    test_engine = create_engine(
+        f"sqlite:///{(tmp_path / 'bootstrap.db').as_posix()}",
+        connect_args={"check_same_thread": False},
+    )
+    Base.metadata.create_all(bind=test_engine)
+    test_session = sessionmaker(bind=test_engine, autoflush=False, autocommit=False)
+    legacy_id = "c" * 32
+    with test_session() as database:
+        database.add(
+            MediaItem(
+                id=legacy_id,
+                filename="legacy.png",
+                media_type="image",
+                content_type="image/png",
+                size_bytes=len(_PNG),
+            )
+        )
+        database.commit()
+        first_user, second_user = provision_two_accounts(
+            database,
+            "first@example.com",
+            _TEST_PASSWORD,
+            "second@example.com",
+            _TEST_PASSWORD,
+        )
+        assert first_user.password_hash != _TEST_PASSWORD
+        assert PasswordHash.recommended().verify(
+            _TEST_PASSWORD,
+            first_user.password_hash,
+        )
+        assert database.scalar(select(MediaItem).where(MediaItem.id == legacy_id)).uploader_id == second_user.id
+        assert len(list(database.scalars(select(User)))) == 2
+        with pytest.raises(RuntimeError, match="empty users table"):
+            provision_two_accounts(
+                database,
+                "third@example.com",
+                _TEST_PASSWORD,
+                "fourth@example.com",
+                _TEST_PASSWORD,
+            )
+    test_engine.dispose()

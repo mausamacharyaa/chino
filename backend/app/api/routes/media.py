@@ -4,7 +4,7 @@ from pathlib import PurePosixPath
 from typing import BinaryIO
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile, status
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Response, UploadFile, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy import delete, select
 from sqlalchemy.exc import SQLAlchemyError
@@ -151,6 +151,63 @@ def download_media(
     )
 
 
+@router.get("/{media_id}/stream")
+def stream_media(
+    media_id: str,
+    request: Request,
+    database: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> Response:
+    item = database.get(MediaItem, media_id)
+    if item is None:
+        raise HTTPException(status_code=404, detail="Media not found.")
+    if item.media_type != "video":
+        raise HTTPException(status_code=415, detail="Only videos can be streamed.")
+
+    try:
+        media_file = local_storage.open_read(item.id)
+    except (FileNotFoundError, ValueError) as error:
+        logger.exception("Stored media is missing or invalid.")
+        raise HTTPException(status_code=404, detail="Media not found.") from error
+
+    file_size = item.size_bytes
+    range_header = request.headers.get("range")
+    headers = {
+        "Accept-Ranges": "bytes",
+        "Content-Disposition": f"inline; filename*=UTF-8''{quote(item.filename, safe='')}",
+        "X-Content-Type-Options": "nosniff",
+    }
+    if range_header is None:
+        headers["Content-Length"] = str(file_size)
+        return StreamingResponse(
+            _read_byte_range(media_file, 0, file_size),
+            media_type=item.content_type,
+            headers=headers,
+        )
+
+    try:
+        start, end = _parse_range_header(range_header, file_size)
+    except ValueError:
+        media_file.close()
+        return Response(
+            status_code=416,
+            headers={
+                "Accept-Ranges": "bytes",
+                "Content-Range": f"bytes */{file_size}",
+            },
+        )
+
+    length = end - start + 1
+    headers["Content-Length"] = str(length)
+    headers["Content-Range"] = f"bytes {start}-{end}/{file_size}"
+    return StreamingResponse(
+        _read_byte_range(media_file, start, length),
+        status_code=206,
+        media_type=item.content_type,
+        headers=headers,
+    )
+
+
 @router.delete("/{media_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_media(
     media_id: str,
@@ -233,3 +290,42 @@ def _read_chunks(media_file: BinaryIO) -> Iterator[bytes]:
             yield chunk
     finally:
         media_file.close()
+
+
+def _read_byte_range(media_file: BinaryIO, start: int, length: int) -> Iterator[bytes]:
+    try:
+        media_file.seek(start)
+        remaining = length
+        while remaining:
+            chunk = media_file.read(min(_CHUNK_SIZE, remaining))
+            if not chunk:
+                break
+            remaining -= len(chunk)
+            yield chunk
+    finally:
+        media_file.close()
+
+
+def _parse_range_header(range_header: str, file_size: int) -> tuple[int, int]:
+    if not range_header.startswith("bytes=") or "," in range_header or file_size <= 0:
+        raise ValueError("Invalid byte range.")
+
+    start_text, separator, end_text = range_header[6:].partition("-")
+    if not separator:
+        raise ValueError("Invalid byte range.")
+    try:
+        if start_text:
+            start = int(start_text)
+            end = min(int(end_text), file_size - 1) if end_text else file_size - 1
+        else:
+            suffix_length = int(end_text)
+            if suffix_length <= 0:
+                raise ValueError("Invalid suffix range.")
+            start = max(file_size - suffix_length, 0)
+            end = file_size - 1
+    except ValueError as error:
+        raise ValueError("Invalid byte range.") from error
+
+    if start < 0 or start >= file_size or end < start:
+        raise ValueError("Invalid byte range.")
+    return start, end

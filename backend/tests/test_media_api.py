@@ -117,8 +117,10 @@ def test_upload_persists_original_metadata_and_downloads_it(
             assert row is not None
             assert row.filename == "sample.png"
             assert row.size_bytes == len(_PNG)
+            assert row.owner_id is None
             owner = _request("GET", "/auth/me", headers=headers).json()
-            assert row.owner_id == owner["id"]
+            assert row.uploader_id == owner["id"]
+            assert metadata["uploader_email"] == owner["email"]
     finally:
         database_engine.dispose()
 
@@ -299,3 +301,106 @@ def test_bootstrap_creates_only_two_hashed_accounts_and_attributes_legacy_media(
                 _TEST_PASSWORD,
             )
     test_engine.dispose()
+
+
+def test_shared_albums_can_be_created_renamed_and_reordered(
+    media_client: LocalStorageService,
+) -> None:
+    first_headers = _login_user("owner@example.com")
+    second_headers = _login_user("second@example.com")
+    assert _request("GET", "/albums").status_code == 401
+
+    album_response = _request(
+        "POST",
+        "/albums",
+        json={"name": "  Weekend  "},
+        headers=first_headers,
+    )
+    assert album_response.status_code == 201
+    album = album_response.json()
+    assert album["name"] == "Weekend"
+    assert album["media_count"] == 0
+
+    uploaded_ids = []
+    for filename in ("first.png", "second.png"):
+        response = _request(
+            "POST",
+            "/media/upload",
+            files={"file": (filename, _PNG, "image/png")},
+            headers=first_headers,
+        )
+        assert response.status_code == 201
+        uploaded_ids.append(response.json()["id"])
+
+    for media_id in uploaded_ids:
+        added = _request(
+            "PUT",
+            f"/albums/{album['id']}/media/{media_id}",
+            headers=first_headers,
+        )
+        assert added.status_code == 204
+
+    reorder = _request(
+        "PUT",
+        f"/albums/{album['id']}/order",
+        json={"media_ids": uploaded_ids[::-1]},
+        headers=second_headers,
+    )
+    assert reorder.status_code == 204
+    assert _request(
+        "PUT",
+        f"/albums/{album['id']}/order",
+        json={"media_ids": uploaded_ids[:1]},
+        headers=second_headers,
+    ).status_code == 422
+
+    media_response = _request(
+        "GET",
+        f"/albums/{album['id']}/media",
+        headers=second_headers,
+    )
+    assert [item["id"] for item in media_response.json()] == uploaded_ids[::-1]
+    assert all(item["uploader_email"] == "owner@example.com" for item in media_response.json())
+
+    renamed = _request(
+        "PATCH",
+        f"/albums/{album['id']}",
+        json={"name": "Trip"},
+        headers=second_headers,
+    )
+    assert renamed.status_code == 200
+    assert renamed.json()["name"] == "Trip"
+    assert renamed.json()["media_count"] == 2
+
+
+def test_video_stream_supports_authenticated_byte_ranges(
+    media_client: LocalStorageService,
+) -> None:
+    headers = _login_user("owner@example.com")
+    video_bytes = b"\x00\x00\x00\x18ftypisom0123456789"
+    uploaded = _request(
+        "POST",
+        "/media/upload",
+        files={"file": ("sample.mp4", video_bytes, "video/mp4")},
+        headers=headers,
+    )
+    assert uploaded.status_code == 201
+    media_id = uploaded.json()["id"]
+
+    assert _request("GET", f"/media/{media_id}/stream").status_code == 401
+    partial = _request(
+        "GET",
+        f"/media/{media_id}/stream",
+        headers={**headers, "Range": "bytes=4-11"},
+    )
+    assert partial.status_code == 206
+    assert partial.content == video_bytes[4:12]
+    assert partial.headers["content-range"] == f"bytes 4-11/{len(video_bytes)}"
+    assert partial.headers["accept-ranges"] == "bytes"
+
+    invalid_range = _request(
+        "GET",
+        f"/media/{media_id}/stream",
+        headers={**headers, "Range": "bytes=999-"},
+    )
+    assert invalid_range.status_code == 416

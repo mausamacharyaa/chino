@@ -35,14 +35,27 @@ def main() -> int:
 
 
 def _create_two_accounts(database: Session) -> None:
-    first_email, first_password = _prompt_for_account("First")
-    second_email, second_password = _prompt_for_account("Second")
-    provision_two_accounts(
-        database,
-        first_email,
-        first_password,
-        second_email,
-        second_password,
+    existing_users = list(database.scalars(select(User).order_by(User.email)))
+    if not existing_users:
+        first_email, first_password = _prompt_for_account("First")
+        second_email, second_password = _prompt_for_account("Second")
+        provision_two_accounts(
+            database,
+            first_email,
+            first_password,
+            second_email,
+            second_password,
+        )
+        return
+    if len(existing_users) == 1:
+        existing_user = existing_users[0]
+        print(f"Preserving the existing account: {existing_user.email}")
+        second_email, second_password = _prompt_for_account("Second")
+        provision_second_account(database, second_email, second_password)
+        return
+    raise RuntimeError(
+        "Account setup only supports zero or one existing account. "
+        "No accounts or media were changed."
     )
 
 
@@ -65,25 +78,53 @@ def provision_two_accounts(
     if not 12 <= len(first_password) <= 128 or not 12 <= len(second_password) <= 128:
         raise ValueError("Passwords must contain 12 to 128 characters.")
 
-    first_user = User(
-        id=uuid4().hex,
-        email=first_email,
-        password_hash=_password_hash.hash(first_password),
-    )
-    second_user = User(
-        id=uuid4().hex,
-        email=second_email,
-        password_hash=_password_hash.hash(second_password),
-    )
+    first_user = _new_user(first_email, first_password)
+    second_user = _new_user(second_email, second_password)
     database.add_all((first_user, second_user))
     database.flush()
+    _assign_legacy_media(database, second_user)
+    database.commit()
+    return first_user, second_user
+
+
+def provision_second_account(
+    database: Session,
+    email: str,
+    password: str,
+) -> User:
+    existing_users = list(database.scalars(select(User)))
+    if len(existing_users) != 1:
+        raise RuntimeError(
+            "Adding the second account requires exactly one existing account."
+        )
+    email = str(_email_adapter.validate_python(email)).lower()
+    if email == existing_users[0].email.lower():
+        raise ValueError("The two account email addresses must be different.")
+    if not 12 <= len(password) <= 128:
+        raise ValueError("Passwords must contain 12 to 128 characters.")
+
+    second_user = _new_user(email, password)
+    database.add(second_user)
+    database.flush()
+    _assign_legacy_media(database, second_user)
+    database.commit()
+    return second_user
+
+
+def _new_user(email: str, password: str) -> User:
+    return User(
+        id=uuid4().hex,
+        email=email,
+        password_hash=_password_hash.hash(password),
+    )
+
+
+def _assign_legacy_media(database: Session, second_user: User) -> None:
     database.execute(
         update(MediaItem)
         .where(MediaItem.uploader_id.is_(None))
         .values(uploader_id=second_user.id)
     )
-    database.commit()
-    return first_user, second_user
 
 
 def _prompt_for_account(label: str) -> tuple[str, str]:

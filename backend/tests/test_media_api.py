@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from pwdlib import PasswordHash
 
 from app.api.routes import media
-from app.bootstrap_users import provision_two_accounts
+from app.bootstrap_users import provision_second_account, provision_two_accounts
 from app.database.base import Base
 from app.database.session import get_db
 from app.main import app, initialize_database
@@ -298,6 +298,53 @@ def test_bootstrap_creates_only_two_hashed_accounts_and_attributes_legacy_media(
                 "third@example.com",
                 _TEST_PASSWORD,
                 "fourth@example.com",
+                _TEST_PASSWORD,
+            )
+    test_engine.dispose()
+
+
+def test_bootstrap_adds_second_account_without_replacing_the_existing_user(
+    tmp_path: Path,
+) -> None:
+    test_engine = create_engine(
+        f"sqlite:///{(tmp_path / 'existing-account.db').as_posix()}",
+        connect_args={"check_same_thread": False},
+    )
+    Base.metadata.create_all(bind=test_engine)
+    test_session = sessionmaker(bind=test_engine, autoflush=False, autocommit=False)
+    with test_session() as database:
+        existing_user = User(
+            id="d" * 32,
+            email="existing@example.com",
+            password_hash="existing-argon-hash",
+        )
+        legacy_media = MediaItem(
+            id="e" * 32,
+            filename="legacy.png",
+            media_type="image",
+            content_type="image/png",
+            size_bytes=len(_PNG),
+        )
+        database.add_all((existing_user, legacy_media))
+        database.commit()
+
+        second_user = provision_second_account(
+            database,
+            "second@example.com",
+            _TEST_PASSWORD,
+        )
+
+        users = list(database.scalars(select(User).order_by(User.email)))
+        assert [(user.id, user.email) for user in users] == [
+            ("d" * 32, "existing@example.com"),
+            (second_user.id, "second@example.com"),
+        ]
+        assert users[0].password_hash == "existing-argon-hash"
+        assert legacy_media.uploader_id == second_user.id
+        with pytest.raises(RuntimeError, match="exactly one existing account"):
+            provision_second_account(
+                database,
+                "third@example.com",
                 _TEST_PASSWORD,
             )
     test_engine.dispose()

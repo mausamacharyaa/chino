@@ -31,7 +31,7 @@ private media.
 
 ## Provision the two accounts
 
-Run this once while the `users` table is empty:
+Run this locally to reach exactly two accounts:
 
 ```powershell
 Push-Location backend
@@ -39,14 +39,16 @@ Push-Location backend
 Pop-Location
 ```
 
-The utility prompts for two distinct email addresses and passwords without
-echoing passwords. Passwords must be 12–128 characters and are stored as
-Argon2 hashes. It generates and saves a persistent JWT secret in the ignored
-`backend\.env` if one is not already configured, creates exactly two accounts,
-and assigns legacy media with no uploader to the second account. It refuses to
-change a non-empty users table; it never deletes or changes existing accounts.
-Restart the backend after setup so it loads the persistent secret. Do not copy
-the secret into source control or chat.
+With no existing account, the utility prompts for two distinct email addresses
+and passwords. With one existing account, it displays that account's email,
+preserves its ID and password hash, and prompts only for the second account.
+Passwords are hidden while typing, must be 12–128 characters, and are stored
+as Argon2 hashes. The utility generates and saves a persistent JWT secret in
+the ignored `backend\.env` if one is not already configured, and assigns
+legacy media with no uploader to the second account. It refuses to modify
+databases with two or more existing accounts; it never deletes or replaces an
+account. Restart the backend after setup so it loads the persistent secret.
+Do not copy the secret into source control or chat.
 
 The API rejects login and all authenticated requests unless exactly two account
 records exist. There is no `/auth/register` endpoint. If account setup fails,

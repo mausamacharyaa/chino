@@ -14,7 +14,6 @@ abstract interface class AuthController extends Listenable {
   String? get email;
 
   Future<void> initialize();
-  Future<void> register(String email, String password);
   Future<void> login(String email, String password);
   Future<void> logout();
 }
@@ -63,12 +62,6 @@ class AuthSessionController extends ChangeNotifier implements AuthController {
       );
     }
     notifyListeners();
-  }
-
-  @override
-  Future<void> register(String email, String password) async {
-    final token = await _authApiService.register(email, password);
-    await _saveSession(token);
   }
 
   @override

@@ -1,4 +1,5 @@
 import 'package:chino/features/gallery/data/media_api_service.dart';
+import 'package:chino/features/gallery/data/album.dart';
 import 'package:chino/features/gallery/data/media_item.dart';
 import 'package:chino/features/auth/data/auth_controller.dart';
 import 'package:chino/features/home/data/backend_health.dart';
@@ -38,16 +39,14 @@ void main() {
     expect(find.text('No recent media'), findsOneWidget);
   });
 
-  testWidgets('New users can register before opening the private app', (WidgetTester tester) async {
+  testWidgets('The sign-in screen does not expose public account registration', (WidgetTester tester) async {
     await tester.pumpWidget(_testApp(authController: _FakeAuthController(isAuthenticated: false)));
     await tester.pumpAndSettle();
     expect(find.text('Sign in to TogetherCloud'), findsOneWidget);
-
-    await tester.tap(find.text('New to TogetherCloud? Create an account'));
-    await tester.pumpAndSettle();
+    expect(find.textContaining('Create an account'), findsNothing);
     await tester.enterText(find.byType(TextFormField).first, 'new@example.com');
     await tester.enterText(find.byType(TextFormField).last, 'a-strong-password-123');
-    await tester.tap(find.text('Create account'));
+    await tester.tap(find.text('Sign in'));
     await tester.pumpAndSettle();
 
     expect(find.text('Good morning'), findsOneWidget);
@@ -72,6 +71,49 @@ void main() {
     expect(find.text('Manage your account'), findsOneWidget);
     expect(find.text('Your account'), findsOneWidget);
     expect(find.byType(SnackBar), findsNothing);
+  });
+
+  testWidgets('Albums can be created, renamed, and filled with shared media', (
+    WidgetTester tester,
+  ) async {
+    final mediaApi = _FakeMediaApiService()
+      ..items.addAll([
+        _mediaItem(id: '4'.padLeft(32, '0'), filename: 'photo-one.jpg'),
+        _mediaItem(id: '5'.padLeft(32, '0'), filename: 'photo-two.jpg'),
+      ]);
+    await tester.pumpWidget(_testApp(mediaApiService: mediaApi));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.collections_bookmark_outlined));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Create album'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'Weekend');
+    await tester.tap(find.widgetWithText(FilledButton, 'Save').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Weekend'), findsOneWidget);
+
+    await tester.tap(find.text('Weekend'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Add or remove media'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('photo-one.jpg'));
+    await tester.tap(find.text('photo-two.jpg'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Save').last);
+    await tester.pumpAndSettle();
+    expect(find.text('photo-one.jpg'), findsOneWidget);
+    expect(find.text('photo-two.jpg'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Album actions'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Rename'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'Trip');
+    await tester.tap(find.widgetWithText(FilledButton, 'Save').last);
+    await tester.pumpAndSettle();
+    expect(mediaApi.albums.single.name, 'Trip');
   });
 
   testWidgets('Central upload button opens the upload screen and returns', (WidgetTester tester) async {
@@ -247,9 +289,6 @@ class _FakeAuthController extends ChangeNotifier implements AuthController {
   }
 
   @override
-  Future<void> register(String email, String password) => login(email, password);
-
-  @override
   Future<void> logout() async {
     isAuthenticated = false;
     notifyListeners();
@@ -271,11 +310,69 @@ class _FakeMediaApiService extends MediaApiService {
   final List<String> deletedIds = [];
   final List<String> downloadedIds = [];
   final List<MediaItem> items = [];
+  final List<Album> albums = [];
+  final Map<String, List<MediaItem>> albumMedia = {};
 
   @override
   Future<List<MediaItem>> getMedia({int limit = 30, int offset = 0}) async {
     requestedOffsets.add(offset);
     return List.of(items.skip(offset).take(limit));
+  }
+
+  @override
+  Future<List<Album>> getAlbums() async => List.of(albums);
+
+  @override
+  Future<Album> createAlbum(String name) async {
+    final now = DateTime.utc(2025);
+    final album = Album(
+      id: (albums.length + 1).toString().padLeft(32, '0'),
+      name: name,
+      mediaCount: 0,
+      createdAt: now,
+      updatedAt: now,
+    );
+    albums.add(album);
+    return album;
+  }
+
+  @override
+  Future<Album> renameAlbum(String albumId, String name) async {
+    final index = albums.indexWhere((album) => album.id == albumId);
+    final album = albums[index];
+    final renamed = Album(
+      id: album.id,
+      name: name,
+      mediaCount: album.mediaCount,
+      createdAt: album.createdAt,
+      updatedAt: DateTime.utc(2025, 1, 2),
+    );
+    albums[index] = renamed;
+    return renamed;
+  }
+
+  @override
+  Future<List<MediaItem>> getAlbumMedia(String albumId) async =>
+      List.of(albumMedia[albumId] ?? const []);
+
+  @override
+  Future<void> addMediaToAlbum(String albumId, String mediaId) async {
+    final item = items.firstWhere((media) => media.id == mediaId);
+    albumMedia.putIfAbsent(albumId, () => []).add(item);
+  }
+
+  @override
+  Future<void> removeMediaFromAlbum(String albumId, String mediaId) async {
+    albumMedia[albumId]?.removeWhere((item) => item.id == mediaId);
+  }
+
+  @override
+  Future<void> reorderAlbumMedia(String albumId, List<String> mediaIds) async {
+    final mediaById = {
+      for (final item in albumMedia[albumId] ?? const <MediaItem>[])
+        item.id: item,
+    };
+    albumMedia[albumId] = mediaIds.map((id) => mediaById[id]!).toList();
   }
 
   @override

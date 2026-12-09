@@ -152,7 +152,7 @@ class _UploadPageState extends State<UploadPage> {
           ),
           const SizedBox(height: 20),
           Text(
-            'Upload to your own storage',
+            'Upload to your shared gallery',
             textAlign: TextAlign.center,
             style: Theme.of(
               context,

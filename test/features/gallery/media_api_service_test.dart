@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:chino/features/gallery/data/album.dart';
 import 'package:chino/features/gallery/data/media_api_service.dart';
 import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
@@ -33,7 +34,8 @@ void main() {
         return ResponseBody.fromString(
           '{"id":"0123456789abcdef0123456789abcdef","filename":"sample.png",'
           '"media_type":"image","content_type":"image/png","size_bytes":8,'
-          '"created_at":"2026-12-09T00:00:00"}',
+          '"created_at":"2026-12-09T00:00:00",'
+          '"uploader_email":"first@example.com"}',
           201,
           headers: {
             Headers.contentTypeHeader: ['application/json'],
@@ -50,9 +52,69 @@ void main() {
       expect(uploaded.filename, 'sample.png');
       expect(uploaded.mediaType, 'image');
       expect(uploaded.sizeBytes, 8);
+      expect(uploaded.uploaderEmail, 'first@example.com');
     },
   );
+
+  test('loads and updates shared albums and their media', () async {
+    final requests = <String>[];
+    final adapter = _StubAdapter((options, requestStream) async {
+      requests.add('${options.method} ${options.path}');
+      final response = switch ('${options.method} ${options.path}') {
+        'GET /albums' => '[${_albumJson()}]',
+        'POST /albums' || 'PATCH /albums/album-id' => _albumJson(),
+        'GET /albums/album-id/media' => '[${_mediaJson()}]',
+        'PUT /albums/album-id/media/media-id' ||
+        'DELETE /albums/album-id/media/media-id' ||
+        'PUT /albums/album-id/order' => '',
+        _ => throw StateError('Unexpected request: ${options.method} ${options.path}'),
+      };
+      final statusCode = response.isEmpty ? 204 : 200;
+      return ResponseBody.fromString(
+        response,
+        statusCode,
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
+      );
+    });
+    final dio = Dio(BaseOptions(baseUrl: 'http://test.local'))
+      ..httpClientAdapter = adapter;
+    final service = MediaApiService(dio: dio);
+
+    final albums = await service.getAlbums();
+    expect(albums.single, isA<Album>());
+    expect(albums.single.name, 'Shared');
+    expect((await service.createAlbum('Shared')).mediaCount, 1);
+    expect((await service.renameAlbum('album-id', 'Shared')).id, 'album-id');
+    expect((await service.getAlbumMedia('album-id')).single.uploaderEmail, 'first@example.com');
+    await service.addMediaToAlbum('album-id', 'media-id');
+    await service.removeMediaFromAlbum('album-id', 'media-id');
+    await service.reorderAlbumMedia('album-id', ['media-id']);
+
+    expect(
+      requests,
+      [
+        'GET /albums',
+        'POST /albums',
+        'PATCH /albums/album-id',
+        'GET /albums/album-id/media',
+        'PUT /albums/album-id/media/media-id',
+        'DELETE /albums/album-id/media/media-id',
+        'PUT /albums/album-id/order',
+      ],
+    );
+  });
 }
+
+String _albumJson() =>
+    '{"id":"album-id","name":"Shared","media_count":1,'
+    '"created_at":"2026-12-09T00:00:00","updated_at":"2026-12-09T00:00:00"}';
+
+String _mediaJson() =>
+    '{"id":"media-id","filename":"sample.png","media_type":"image",'
+    '"content_type":"image/png","size_bytes":8,'
+    '"created_at":"2026-12-09T00:00:00","uploader_email":"first@example.com"}';
 
 class _StubAdapter implements HttpClientAdapter {
   _StubAdapter(this._responseFor);

@@ -53,20 +53,16 @@ class AuthApiService {
 
   final Dio _dio;
 
-  Future<AuthToken> register(String email, String password) =>
-      _authenticate('/auth/register', email, password);
-
   Future<AuthToken> login(String email, String password) =>
-      _authenticate('/auth/login', email, password);
+      _authenticate(email, password);
 
   Future<AuthToken> _authenticate(
-    String path,
     String email,
     String password,
   ) async {
     try {
       final response = await _dio.post<Map<String, dynamic>>(
-        path,
+        '/auth/login',
         data: {'email': email.trim(), 'password': password},
       );
       final data = response.data;
@@ -87,9 +83,11 @@ class AuthApiService {
   String _messageFor(DioException error) {
     final statusCode = error.response?.statusCode;
     if (statusCode == 401) return 'Email or password is incorrect.';
-    if (statusCode == 409) return 'An account with this email already exists.';
+    if (statusCode == 503) {
+      return 'The two TogetherCloud accounts have not been set up on the server.';
+    }
     if (statusCode == 422) {
-      return 'Enter a valid email and a password with at least 12 characters.';
+      return 'Enter a valid email address and password.';
     }
     if (statusCode != null && statusCode >= 500) {
       return 'The TogetherCloud server could not complete the request.';

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../data/media_api_service.dart';
 import '../data/media_item.dart';
+import 'media_viewer_page.dart';
 
 class GalleryPage extends StatefulWidget {
   const GalleryPage({super.key, required this.mediaApiService});
@@ -132,7 +133,7 @@ class GalleryPageState extends State<GalleryPage> {
       builder: (context) => AlertDialog(
         title: const Text('Delete media?'),
         content: Text(
-          'Delete "${item.filename}" from your storage? This cannot be undone.',
+          'Delete "${item.filename}" from the shared gallery? This cannot be undone.',
         ),
         actions: [
           TextButton(
@@ -178,7 +179,7 @@ class GalleryPageState extends State<GalleryPage> {
               ),
               const SizedBox(height: 4),
               Text(
-                'Your stored media',
+                'Shared photos and videos',
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
             ],
@@ -239,19 +240,16 @@ class GalleryPageState extends State<GalleryPage> {
                       return Column(
                         children: [
                           ListTile(
-                            onTap: item.mediaType == 'image'
-                                ? () {
-                                    Navigator.of(context).push(
-                                      MaterialPageRoute<void>(
-                                        builder: (context) => _PhotoViewerPage(
-                                          mediaApiService:
-                                              widget.mediaApiService,
-                                          item: item,
-                                        ),
-                                      ),
-                                    );
-                                  }
-                                : null,
+                            onTap: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (context) => MediaViewerPage(
+                                    mediaApiService: widget.mediaApiService,
+                                    item: item,
+                                  ),
+                                ),
+                              );
+                            },
                             leading: item.mediaType == 'image'
                                 ? ClipRRect(
                                     borderRadius: BorderRadius.circular(8),
@@ -276,7 +274,11 @@ class GalleryPageState extends State<GalleryPage> {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
-                            subtitle: Text(_formatSize(item.sizeBytes)),
+                            subtitle: Text(
+                              _formatMetadata(context, item),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                             trailing: PopupMenuButton<String>(
                               tooltip: 'Media actions',
                               onSelected: (action) {
@@ -314,62 +316,13 @@ class GalleryPageState extends State<GalleryPage> {
     if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
     return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
   }
-}
 
-class _PhotoViewerPage extends StatefulWidget {
-  const _PhotoViewerPage({
-    required this.mediaApiService,
-    required this.item,
-  });
-
-  final MediaApiService mediaApiService;
-  final MediaItem item;
-
-  @override
-  State<_PhotoViewerPage> createState() => _PhotoViewerPageState();
-}
-
-class _PhotoViewerPageState extends State<_PhotoViewerPage> {
-  int _loadAttempt = 0;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(widget.item.filename)),
-      body: Center(
-        child: InteractiveViewer(
-          child: Image.network(
-            widget.mediaApiService.downloadUrl(widget.item.id),
-            headers: widget.mediaApiService.requestHeaders,
-            key: ValueKey(_loadAttempt),
-            fit: BoxFit.contain,
-            loadingBuilder: (context, child, progress) {
-              if (progress == null) return child;
-              final expected = progress.expectedTotalBytes;
-              return Center(
-                child: CircularProgressIndicator(
-                  value: expected == null
-                      ? null
-                      : progress.cumulativeBytesLoaded / expected,
-                ),
-              );
-            },
-            errorBuilder: (context, error, stackTrace) => Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.broken_image_outlined, size: 48),
-                const SizedBox(height: 12),
-                const Text('Could not display this photo.'),
-                TextButton(
-                  onPressed: () => setState(() => _loadAttempt++),
-                  child: const Text('Retry'),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
+  String _formatMetadata(BuildContext context, MediaItem item) {
+    final uploadedAt = MaterialLocalizations.of(
+      context,
+    ).formatShortDate(item.createdAt.toLocal());
+    final uploader = item.uploaderEmail ?? 'Unknown uploader';
+    return '${_formatSize(item.sizeBytes)} · $uploader · $uploadedAt';
   }
 }
 

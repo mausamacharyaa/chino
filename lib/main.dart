@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'features/auth/data/auth_api_service.dart';
 import 'features/auth/data/auth_controller.dart';
 import 'features/auth/presentation/sign_in_page.dart';
+import 'features/gallery/presentation/albums_page.dart';
 import 'features/gallery/data/media_api_service.dart';
 import 'features/gallery/presentation/gallery_page.dart';
 import 'features/home/data/backend_health.dart';
@@ -156,7 +157,9 @@ class _HomeDashboardState extends State<HomeDashboard> {
   @override
   void initState() {
     super.initState();
-    _healthRepository = widget.healthRepository ?? ApiHomeRepository(HomeApiService());
+    _healthRepository =
+        widget.healthRepository ??
+        ApiHomeRepository(HomeApiService(dio: widget.authController?.dio));
     _mediaApiService =
         widget.mediaApiService ??
         MediaApiService(dio: widget.authController?.dio);
@@ -190,7 +193,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
               ),
             ),
             GalleryPage(key: _galleryKey, mediaApiService: _mediaApiService),
-            const _AlbumsPage(),
+            AlbumsPage(mediaApiService: _mediaApiService),
             _ProfilePage(authController: widget.authController),
           ],
         ),
@@ -329,7 +332,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
                       child: _QuickAction(
                         icon: Icons.create_new_folder_outlined,
                         label: 'New album',
-                        onTap: () => _showAction('New album'),
+                        onTap: () => setState(() => _selectedIndex = 2),
                       ),
                     ),
                   ],
@@ -365,23 +368,6 @@ class _HomeDashboardState extends State<HomeDashboard> {
   }
 }
 
-class _AlbumsPage extends StatelessWidget {
-  const _AlbumsPage();
-
-  @override
-  Widget build(BuildContext context) {
-    return _PageScaffold(
-      title: 'Albums',
-      subtitle: 'Organize your media',
-      child: const _EmptyState(
-        icon: Icons.collections_bookmark_outlined,
-        title: 'No albums yet',
-        message: 'Albums will appear here when album support is connected.',
-      ),
-    );
-  }
-}
-
 class _ProfilePage extends StatelessWidget {
   const _ProfilePage({this.authController});
 
@@ -411,7 +397,7 @@ class _ProfilePage extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            'Your media is private to this account.',
+            'You both share this gallery and its albums.',
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: colorScheme.onSurfaceVariant),
           ),

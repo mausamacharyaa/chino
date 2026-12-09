@@ -3,6 +3,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/network/api_client.dart';
+import 'album.dart';
 import 'media_item.dart';
 
 class MediaApiException implements Exception {
@@ -56,6 +57,117 @@ class MediaApiService {
     } on FormatException {
       throw const MediaApiException(
         'The server returned invalid media information.',
+      );
+    }
+  }
+
+  Future<List<Album>> getAlbums() async {
+    try {
+      final response = await _dio.get<List<dynamic>>('/albums');
+      final data = response.data;
+      if (data == null) {
+        throw const FormatException('Backend returned an empty album response.');
+      }
+      return data.map((item) {
+        if (item is! Map<String, dynamic>) {
+          throw const FormatException('Backend returned invalid album information.');
+        }
+        return Album.fromJson(item);
+      }).toList();
+    } on DioException catch (error) {
+      throw MediaApiException(
+        _messageFor(error),
+        statusCode: error.response?.statusCode,
+      );
+    } on FormatException {
+      throw const MediaApiException('The server returned invalid album information.');
+    }
+  }
+
+  Future<Album> createAlbum(String name) =>
+      _saveAlbum('/albums', name, create: true);
+
+  Future<Album> renameAlbum(String albumId, String name) =>
+      _saveAlbum('/albums/$albumId', name, create: false);
+
+  Future<Album> _saveAlbum(
+    String path,
+    String name, {
+    required bool create,
+  }) async {
+    try {
+      final response = create
+          ? await _dio.post<Map<String, dynamic>>(path, data: {'name': name})
+          : await _dio.patch<Map<String, dynamic>>(path, data: {'name': name});
+      final data = response.data;
+      if (data == null) {
+        throw const FormatException('Backend returned an empty album response.');
+      }
+      return Album.fromJson(data);
+    } on DioException catch (error) {
+      throw MediaApiException(
+        _messageFor(error),
+        statusCode: error.response?.statusCode,
+      );
+    } on FormatException {
+      throw const MediaApiException('The server returned invalid album information.');
+    }
+  }
+
+  Future<List<MediaItem>> getAlbumMedia(String albumId) async {
+    try {
+      final response = await _dio.get<List<dynamic>>('/albums/$albumId/media');
+      final data = response.data;
+      if (data == null) {
+        throw const FormatException('Backend returned an empty album media response.');
+      }
+      return data.map((item) {
+        if (item is! Map<String, dynamic>) {
+          throw const FormatException('Backend returned invalid media information.');
+        }
+        return MediaItem.fromJson(item);
+      }).toList();
+    } on DioException catch (error) {
+      throw MediaApiException(
+        _messageFor(error),
+        statusCode: error.response?.statusCode,
+      );
+    } on FormatException {
+      throw const MediaApiException('The server returned invalid media information.');
+    }
+  }
+
+  Future<void> addMediaToAlbum(String albumId, String mediaId) =>
+      _albumMediaRequest('PUT', '/albums/$albumId/media/$mediaId');
+
+  Future<void> removeMediaFromAlbum(String albumId, String mediaId) =>
+      _albumMediaRequest('DELETE', '/albums/$albumId/media/$mediaId');
+
+  Future<void> _albumMediaRequest(String method, String path) async {
+    try {
+      if (method == 'PUT') {
+        await _dio.put<void>(path);
+      } else {
+        await _dio.delete<void>(path);
+      }
+    } on DioException catch (error) {
+      throw MediaApiException(
+        _messageFor(error),
+        statusCode: error.response?.statusCode,
+      );
+    }
+  }
+
+  Future<void> reorderAlbumMedia(String albumId, List<String> mediaIds) async {
+    try {
+      await _dio.put<void>(
+        '/albums/$albumId/order',
+        data: {'media_ids': mediaIds},
+      );
+    } on DioException catch (error) {
+      throw MediaApiException(
+        _messageFor(error),
+        statusCode: error.response?.statusCode,
       );
     }
   }
@@ -157,6 +269,9 @@ class MediaApiService {
 
   String downloadUrl(String mediaId) =>
       Uri.parse(apiBaseUrl).resolve('/media/$mediaId/download').toString();
+
+  String streamUrl(String mediaId) =>
+      Uri.parse(apiBaseUrl).resolve('/media/$mediaId/stream').toString();
 
   String _messageFor(DioException error) {
     final statusCode = error.response?.statusCode;

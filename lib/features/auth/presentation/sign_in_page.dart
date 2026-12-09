@@ -16,7 +16,6 @@ class _SignInPageState extends State<SignInPage> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
-  bool _creatingAccount = false;
   bool _submitting = false;
   String? _error;
 
@@ -34,17 +33,10 @@ class _SignInPageState extends State<SignInPage> {
       _error = null;
     });
     try {
-      if (_creatingAccount) {
-        await widget.authController.register(
-          _emailController.text,
-          _passwordController.text,
-        );
-      } else {
-        await widget.authController.login(
-          _emailController.text,
-          _passwordController.text,
-        );
-      }
+      await widget.authController.login(
+        _emailController.text,
+        _passwordController.text,
+      );
     } on AuthApiException catch (error) {
       if (mounted) setState(() => _error = error.message);
     } finally {
@@ -72,7 +64,7 @@ class _SignInPageState extends State<SignInPage> {
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    _creatingAccount ? 'Create your account' : 'Sign in to TogetherCloud',
+                    'Sign in to TogetherCloud',
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
                       fontWeight: FontWeight.w700,
@@ -99,9 +91,7 @@ class _SignInPageState extends State<SignInPage> {
                   TextFormField(
                     controller: _passwordController,
                     obscureText: true,
-                    autofillHints: _creatingAccount
-                        ? const [AutofillHints.newPassword]
-                        : const [AutofillHints.password],
+                    autofillHints: const [AutofillHints.password],
                     decoration: const InputDecoration(
                       labelText: 'Password',
                       border: OutlineInputBorder(),
@@ -132,21 +122,14 @@ class _SignInPageState extends State<SignInPage> {
                               dimension: 20,
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
-                          : Text(_creatingAccount ? 'Create account' : 'Sign in'),
+                          : const Text('Sign in'),
                     ),
                   ),
-                  TextButton(
-                    onPressed: _submitting
-                        ? null
-                        : () => setState(() {
-                            _creatingAccount = !_creatingAccount;
-                            _error = null;
-                          }),
-                    child: Text(
-                      _creatingAccount
-                          ? 'Already have an account? Sign in'
-                          : 'New to TogetherCloud? Create an account',
-                    ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Access is limited to the two invited accounts.',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ],
               ),

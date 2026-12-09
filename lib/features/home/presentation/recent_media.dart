@@ -7,14 +7,9 @@ import '../../gallery/data/media_item.dart';
 import '../../gallery/presentation/media_viewer_page.dart';
 
 class RecentMedia extends StatefulWidget {
-  const RecentMedia({
-    super.key,
-    required this.mediaApiService,
-    required this.onViewAll,
-  });
+  const RecentMedia({super.key, required this.mediaApiService});
 
   final MediaApiService mediaApiService;
-  final VoidCallback onViewAll;
 
   @override
   State<RecentMedia> createState() => RecentMediaState();
@@ -88,6 +83,9 @@ class RecentMediaState extends State<RecentMedia> {
         separatorBuilder: (context, index) => const SizedBox(width: 12),
         itemBuilder: (context, index) {
           final item = _media[index];
+          final uploadedAt = MaterialLocalizations.of(
+            context,
+          ).formatShortDate(item.createdAt.toLocal());
           return SizedBox(
             width: 144,
             child: InkWell(
@@ -127,7 +125,7 @@ class RecentMediaState extends State<RecentMedia> {
                     style: Theme.of(context).textTheme.labelLarge,
                   ),
                   Text(
-                    item.uploaderEmail ?? 'Unknown uploader',
+                    '${item.uploaderEmail ?? 'Unknown uploader'} · $uploadedAt',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.bodySmall,

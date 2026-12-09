@@ -146,20 +146,23 @@ class _MediaViewerPageState extends State<MediaViewerPage> {
           child: VideoPlayer(controller),
         ),
         VideoProgressIndicator(controller, allowScrubbing: true),
-        IconButton(
-          tooltip: controller.value.isPlaying ? 'Pause' : 'Play',
-          iconSize: 44,
-          onPressed: () {
-            setState(() {
-              controller.value.isPlaying
-                  ? controller.pause()
-                  : controller.play();
-            });
-          },
-          icon: Icon(
-            controller.value.isPlaying
-                ? Icons.pause_circle_filled_rounded
-                : Icons.play_circle_fill_rounded,
+        ValueListenableBuilder<VideoPlayerValue>(
+          valueListenable: controller,
+          builder: (context, value, child) => IconButton(
+            tooltip: value.isPlaying ? 'Pause' : 'Play',
+            iconSize: 44,
+            onPressed: () {
+              if (value.isPlaying) {
+                unawaited(controller.pause());
+              } else {
+                unawaited(controller.play());
+              }
+            },
+            icon: Icon(
+              value.isPlaying
+                  ? Icons.pause_circle_filled_rounded
+                  : Icons.play_circle_fill_rounded,
+            ),
           ),
         ),
       ],

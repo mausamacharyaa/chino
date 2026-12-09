@@ -397,7 +397,6 @@ class _HomeDashboardState extends State<HomeDashboard> {
           child: RecentMedia(
             key: _recentMediaKey,
             mediaApiService: _mediaApiService,
-            onViewAll: () => setState(() => _selectedIndex = 1),
           ),
         ),
       ],

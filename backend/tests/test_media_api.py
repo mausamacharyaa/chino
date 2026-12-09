@@ -444,6 +444,17 @@ def test_video_stream_supports_authenticated_byte_ranges(
     assert partial.content == video_bytes[4:12]
     assert partial.headers["content-range"] == f"bytes 4-11/{len(video_bytes)}"
     assert partial.headers["accept-ranges"] == "bytes"
+    preflight = _request(
+        "OPTIONS",
+        f"/media/{media_id}/stream",
+        headers={
+            "Origin": "http://localhost:5000",
+            "Access-Control-Request-Method": "GET",
+            "Access-Control-Request-Headers": "authorization,range",
+        },
+    )
+    assert preflight.status_code == 200
+    assert "range" in preflight.headers["access-control-allow-headers"].lower()
 
     invalid_range = _request(
         "GET",

@@ -62,7 +62,8 @@ app.add_middleware(
         "http://127.0.0.1:5000",
     ],
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
-    allow_headers=["Accept", "Authorization", "Content-Type"],
+    allow_headers=["Accept", "Authorization", "Content-Type", "Range"],
+    expose_headers=["Accept-Ranges", "Content-Range"],
 )
 app.include_router(auth_router)
 app.include_router(health_router)

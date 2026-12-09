@@ -53,6 +53,26 @@ class AuthApiService {
   Future<AuthToken> login(String email, String password) =>
       _authenticate(email, password);
 
+  Future<AuthUser> getCurrentUser() async {
+    try {
+      final response = await _dio.get<Map<String, dynamic>>('/auth/me');
+      final data = response.data;
+      if (data == null) {
+        throw const FormatException('The server returned an empty response.');
+      }
+      return AuthUser.fromJson(data);
+    } on DioException catch (error) {
+      throw AuthApiException(
+        _messageFor(error),
+        statusCode: error.response?.statusCode,
+      );
+    } on FormatException {
+      throw const AuthApiException(
+        'The server returned invalid account information.',
+      );
+    }
+  }
+
   Future<AuthToken> _authenticate(String email, String password) async {
     try {
       final response = await _dio.post<Map<String, dynamic>>(

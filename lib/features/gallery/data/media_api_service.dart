@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../../core/network/api_client.dart';
 import 'album.dart';
@@ -238,17 +239,39 @@ class MediaApiService {
   Future<MediaItem> uploadFile(
     PlatformFile file, {
     ProgressCallback? onSendProgress,
+  }) => _uploadStream(
+    filename: file.name,
+    fileLength: file.length,
+    openRead: file.readAsByteStream,
+    onSendProgress: onSendProgress,
+  );
+
+  Future<MediaItem> uploadCapturedPhoto(
+    XFile file, {
+    ProgressCallback? onSendProgress,
+  }) => _uploadStream(
+    filename: file.name,
+    fileLength: file.length,
+    openRead: file.openRead,
+    onSendProgress: onSendProgress,
+  );
+
+  Future<MediaItem> _uploadStream({
+    required String filename,
+    required Future<int?> Function() fileLength,
+    required Stream<List<int>> Function() openRead,
+    ProgressCallback? onSendProgress,
   }) async {
     try {
-      final length = await file.length();
+      final length = await fileLength();
       if (length == null) {
         throw const MediaApiException('Could not read the selected file.');
       }
       final formData = FormData.fromMap({
         'file': MultipartFile.fromStream(
-          file.readAsByteStream,
+          openRead,
           length,
-          filename: file.name,
+          filename: filename,
         ),
       });
       final response = await _dio.post<Map<String, dynamic>>(

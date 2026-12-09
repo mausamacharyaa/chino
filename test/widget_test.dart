@@ -9,7 +9,9 @@ import 'package:chino/features/upload/presentation/upload_page.dart';
 import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image_picker/image_picker.dart';
 
 class _FakeHomeRepository implements HomeRepository {
   const _FakeHomeRepository();
@@ -88,8 +90,88 @@ void main() {
     await tester.tap(find.byIcon(Icons.person_outline_rounded));
     await tester.pumpAndSettle();
     expect(find.text('Manage your account'), findsOneWidget);
-    expect(find.text('Your account'), findsOneWidget);
+    expect(find.text('first@example.com'), findsOneWidget);
     expect(find.byType(SnackBar), findsNothing);
+  });
+
+  testWidgets('Profile actions load real account and settings information', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(_testApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.person_outline_rounded));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Account details'));
+    await tester.pumpAndSettle();
+    expect(find.text('account-id'), findsOneWidget);
+    expect(find.text('first@example.com'), findsNWidgets(2));
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Server storage'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Database: ok'), findsOneWidget);
+    expect(find.textContaining('Storage: ok'), findsOneWidget);
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Notifications'));
+    await tester.pumpAndSettle();
+    expect(find.text('No notifications yet'), findsOneWidget);
+    expect(
+      find.text('TogetherCloud notifications are not available yet.'),
+      findsOneWidget,
+    );
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    expect(find.text('Server address'), findsOneWidget);
+    await tester.tap(find.byTooltip('Copy server address'));
+    await tester.pumpAndSettle();
+    expect(find.text('Server address copied.'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Help and support'));
+    await tester.pumpAndSettle();
+    expect(find.text('TogetherCloud access is limited to the two locally '
+        'provisioned accounts. If the server is unavailable, start the FastAPI '
+        'backend and check the configured server address in Settings.'), findsOneWidget);
+  });
+
+  testWidgets('Profile sign out requires confirmation and returns to sign in', (
+    WidgetTester tester,
+  ) async {
+    final authController = _FakeAuthController();
+    await tester.pumpWidget(_testApp(authController: authController));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.person_outline_rounded));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Sign out'));
+    await tester.tap(find.text('Sign out'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sign out?'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Sign out'));
+    await tester.pumpAndSettle();
+
+    expect(authController.isAuthenticated, isFalse);
+    expect(find.text('Sign in to TogetherCloud'), findsOneWidget);
+  });
+
+  testWidgets('Home notification bell opens the truthful empty state', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(_testApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Notifications'));
+    await tester.pumpAndSettle();
+    expect(find.text('No notifications yet'), findsOneWidget);
+    expect(find.textContaining('not available yet'), findsOneWidget);
   });
 
   testWidgets('Albums can be created, renamed, and filled with shared media', (
@@ -203,6 +285,52 @@ void main() {
     },
   );
 
+  testWidgets('Camera action captures and uploads a photo directly', (
+    WidgetTester tester,
+  ) async {
+    final mediaApi = _FakeMediaApiService();
+    await tester.pumpWidget(
+      _testApp(
+        mediaApiService: mediaApi,
+        cameraImagePicker: () async =>
+            XFile.fromData(Uint8List.fromList([1, 2, 3]), name: 'camera.jpg'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Camera'));
+    await tester.pumpAndSettle();
+
+    expect(mediaApi.capturedPhotoNames, ['camera.jpg']);
+    expect(find.text('Captured photo uploaded.'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.grid_view_outlined));
+    await tester.pumpAndSettle();
+    expect(find.text('camera.jpg'), findsOneWidget);
+  });
+
+  testWidgets('Camera permission errors are explained to the user', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      _testApp(
+        cameraImagePicker: () async => throw PlatformException(
+          code: 'camera_access_denied',
+          message: 'Camera permission denied',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Camera'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'Camera permission was denied. Allow camera access and try again.',
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('Gallery lazily loads another media page', (
     WidgetTester tester,
   ) async {
@@ -313,18 +441,23 @@ MediaItem _mediaItem({required String id, required String filename}) =>
 Widget _testApp({
   MediaApiService? mediaApiService,
   MediaPicker? mediaPicker,
+  CameraImagePicker? cameraImagePicker,
   AuthController? authController,
 }) {
   return MyApp(
     healthRepository: const _FakeHomeRepository(),
     mediaApiService: mediaApiService ?? _FakeMediaApiService(),
     mediaPicker: mediaPicker,
+    cameraImagePicker: cameraImagePicker,
     authController: authController ?? _FakeAuthController(),
   );
 }
 
 class _FakeAuthController extends ChangeNotifier implements AuthController {
-  _FakeAuthController({this.isAuthenticated = true});
+  _FakeAuthController({this.isAuthenticated = true}) {
+    dio.httpClientAdapter = _AuthAdapter(() => email ?? 'first@example.com');
+    if (isAuthenticated) email = 'first@example.com';
+  }
 
   @override
   final Dio dio = Dio(BaseOptions(baseUrl: 'http://test.local'));
@@ -342,6 +475,7 @@ class _FakeAuthController extends ChangeNotifier implements AuthController {
   Future<void> login(String email, String password) async {
     this.email = email;
     isAuthenticated = true;
+    dio.options.headers['Authorization'] = 'Bearer test-token';
     notifyListeners();
   }
 
@@ -350,6 +484,32 @@ class _FakeAuthController extends ChangeNotifier implements AuthController {
     isAuthenticated = false;
     notifyListeners();
   }
+}
+
+class _AuthAdapter implements HttpClientAdapter {
+  _AuthAdapter(this._email);
+
+  final String Function() _email;
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    expect(options.method, 'GET');
+    expect(options.path, '/auth/me');
+    return ResponseBody.fromString(
+      '{"id":"account-id","email":"${_email()}"}',
+      200,
+      headers: {
+        Headers.contentTypeHeader: ['application/json'],
+      },
+    );
+  }
+
+  @override
+  void close({bool force = false}) {}
 }
 
 class _FakeMediaApiService extends MediaApiService {
@@ -366,6 +526,7 @@ class _FakeMediaApiService extends MediaApiService {
   final List<int> requestedOffsets = [];
   final List<String> deletedIds = [];
   final List<String> downloadedIds = [];
+  final List<String> capturedPhotoNames = [];
   final List<MediaItem> items = [];
   final List<Album> albums = [];
   final Map<String, List<MediaItem>> albumMedia = {};
@@ -462,6 +623,25 @@ class _FakeMediaApiService extends MediaApiService {
       filename: filename,
       mediaType: 'video',
       contentType: 'video/mp4',
+      sizeBytes: 12,
+      createdAt: DateTime.utc(2025),
+    );
+    items.add(item);
+    return item;
+  }
+
+  @override
+  Future<MediaItem> uploadCapturedPhoto(
+    XFile file, {
+    ProgressCallback? onSendProgress,
+  }) async {
+    capturedPhotoNames.add(file.name);
+    onSendProgress?.call(12, 12);
+    final item = MediaItem(
+      id: capturedPhotoNames.length.toString().padLeft(32, '0'),
+      filename: file.name,
+      mediaType: 'image',
+      contentType: 'image/jpeg',
       sizeBytes: 12,
       createdAt: DateTime.utc(2025),
     );

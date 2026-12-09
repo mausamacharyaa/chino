@@ -31,6 +31,8 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSCameraUsageDescription</key>
+	<string>Capture photos to upload them to your private TogetherCloud gallery.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Connect to your TogetherCloud server on your local network.</string>
 	<key>UIApplicationSceneManifest</key>

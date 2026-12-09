@@ -6,6 +6,7 @@ import 'package:chino/features/gallery/data/media_api_service.dart';
 import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image_picker/image_picker.dart';
 
 void main() {
   test(
@@ -55,6 +56,46 @@ void main() {
       expect(uploaded.uploaderEmail, 'first@example.com');
     },
   );
+
+  test('uploads a camera capture as multipart image data', () async {
+    final png = Uint8List.fromList(<int>[
+      137,
+      80,
+      78,
+      71,
+      13,
+      10,
+      26,
+      10,
+    ]);
+    final adapter = _StubAdapter((options, requestStream) async {
+      expect(options.method, 'POST');
+      expect(options.path, '/media/upload');
+      final body = BytesBuilder();
+      await for (final chunk in requestStream!) {
+        body.add(chunk);
+      }
+      expect(
+        utf8.decode(body.takeBytes(), allowMalformed: true),
+        contains('filename="camera.png"'),
+      );
+      return ResponseBody.fromString(
+        _mediaJson(),
+        201,
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
+      );
+    });
+    final dio = Dio(BaseOptions(baseUrl: 'http://test.local'))
+      ..httpClientAdapter = adapter;
+
+    final uploaded = await MediaApiService(
+      dio: dio,
+    ).uploadCapturedPhoto(XFile.fromData(png, name: 'camera.png'));
+
+    expect(uploaded.filename, 'sample.png');
+  });
 
   test('loads and updates shared albums and their media', () async {
     final requests = <String>[];

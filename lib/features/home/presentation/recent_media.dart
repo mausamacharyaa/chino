@@ -95,6 +95,7 @@ class RecentMediaState extends State<RecentMedia> {
                   builder: (context) => MediaViewerPage(
                     mediaApiService: widget.mediaApiService,
                     item: item,
+                    items: _media,
                   ),
                 ),
               ),

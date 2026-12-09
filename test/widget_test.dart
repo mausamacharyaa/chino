@@ -1,6 +1,7 @@
 import 'package:chino/features/gallery/data/media_api_service.dart';
 import 'package:chino/features/gallery/data/album.dart';
 import 'package:chino/features/gallery/data/media_item.dart';
+import 'package:chino/features/gallery/presentation/media_viewer_page.dart';
 import 'package:chino/features/auth/data/auth_controller.dart';
 import 'package:chino/features/home/data/backend_health.dart';
 import 'package:chino/features/home/data/home_repository.dart';
@@ -96,15 +97,16 @@ void main() {
     await tester.tap(find.text('Account details'));
     await tester.pumpAndSettle();
     expect(find.text('account-id'), findsOneWidget);
-    expect(find.text('first@example.com'), findsNWidgets(2));
-    await tester.tap(find.text('Close'));
+    expect(find.text('first@example.com'), findsOneWidget);
+    await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Server storage'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Database: ok'), findsOneWidget);
-    expect(find.textContaining('Storage: ok'), findsOneWidget);
-    await tester.tap(find.text('Close'));
+    expect(find.text('Database'), findsOneWidget);
+    expect(find.text('Local media storage'), findsOneWidget);
+    expect(find.text('ok'), findsNWidgets(2));
+    await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Notifications'));
@@ -128,6 +130,7 @@ void main() {
     await tester.scrollUntilVisible(find.text('Help and support'), 200, scrollable: find.byType(Scrollable).last);
     await tester.tap(find.text('Help and support'));
     await tester.pumpAndSettle();
+    expect(find.text('Help and support'), findsOneWidget);
     expect(
       find.text(
         'TogetherCloud access is limited to the two locally '
@@ -208,6 +211,27 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Save').last);
     await tester.pumpAndSettle();
     expect(mediaApi.albums.single.name, 'Trip');
+  });
+
+  testWidgets('Home New album action opens the create form and saves an album', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final mediaApi = _FakeMediaApiService();
+    await tester.pumpWidget(_testApp(mediaApiService: mediaApi));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('New album'));
+    await tester.pumpAndSettle();
+    expect(find.text('Create album'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).last, 'From Home');
+    await tester.tap(find.widgetWithText(FilledButton, 'Save').last);
+    await tester.pumpAndSettle();
+
+    expect(mediaApi.albums.single.name, 'From Home');
+    expect(find.byTooltip('Album actions'), findsOneWidget);
   });
 
   testWidgets('Central upload button opens the upload screen and returns', (WidgetTester tester) async {
@@ -356,7 +380,10 @@ void main() {
   testWidgets('Tapping a photo opens the authenticated full-screen viewer', (WidgetTester tester) async {
     final mediaApi = _FakeMediaApiService()
       ..dio.options.headers['Authorization'] = 'Bearer test-token'
-      ..items.add(_mediaItem(id: '2'.padLeft(32, '0'), filename: 'photo.jpg'));
+      ..items.addAll([
+        _mediaItem(id: '2'.padLeft(32, '0'), filename: 'photo.jpg'),
+        _mediaItem(id: '3'.padLeft(32, '0'), filename: 'next-photo.jpg'),
+      ]);
     await tester.pumpWidget(_testApp(mediaApiService: mediaApi));
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.grid_view_outlined));
@@ -365,9 +392,30 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(InteractiveViewer), findsOneWidget);
+    expect(find.text('1/2'), findsOneWidget);
     final image = tester.widget<Image>(find.byType(Image).last);
     final networkImage = image.image as NetworkImage;
     expect(networkImage.headers?['Authorization'], 'Bearer test-token');
+
+    await tester.drag(
+      find.descendant(of: find.byType(MediaViewerPage), matching: find.byType(PageView)),
+      const Offset(-350, 0),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('next-photo.jpg'), findsOneWidget);
+    expect(find.text('2/2'), findsOneWidget);
+
+    final viewerFinder = find.byType(InteractiveViewer).first;
+    final center = tester.getCenter(viewerFinder);
+    final firstTouch = await tester.startGesture(center - const Offset(24, 0), pointer: 1);
+    final secondTouch = await tester.startGesture(center + const Offset(24, 0), pointer: 2);
+    await firstTouch.moveTo(center - const Offset(72, 0));
+    await secondTouch.moveTo(center + const Offset(72, 0));
+    await tester.pump();
+    final viewer = tester.widget<InteractiveViewer>(viewerFinder);
+    expect(viewer.transformationController!.value.getMaxScaleOnAxis(), greaterThan(1));
+    await firstTouch.up();
+    await secondTouch.up();
   });
 }
 

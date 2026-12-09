@@ -13,10 +13,10 @@ class AlbumsPage extends StatefulWidget {
   final MediaApiService mediaApiService;
 
   @override
-  State<AlbumsPage> createState() => _AlbumsPageState();
+  State<AlbumsPage> createState() => AlbumsPageState();
 }
 
-class _AlbumsPageState extends State<AlbumsPage> {
+class AlbumsPageState extends State<AlbumsPage> {
   List<Album> _albums = [];
   bool _isLoading = true;
   bool _isSavingAlbum = false;
@@ -64,6 +64,10 @@ class _AlbumsPageState extends State<AlbumsPage> {
     } finally {
       if (mounted) setState(() => _isSavingAlbum = false);
     }
+  }
+
+  void createAlbum() {
+    unawaited(_createAlbum());
   }
 
   Future<void> _renameAlbum(Album album) async {
@@ -497,6 +501,7 @@ class _AlbumDetailPageState extends State<AlbumDetailPage> {
                       builder: (context) => MediaViewerPage(
                         mediaApiService: widget.mediaApiService,
                         item: item,
+                        items: _media,
                       ),
                     ),
                   ),

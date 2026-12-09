@@ -13,6 +13,7 @@ import 'features/home/data/home_api_service.dart';
 import 'features/home/data/home_repository.dart';
 import 'features/home/presentation/recent_media.dart';
 import 'features/home/presentation/notifications_page.dart';
+import 'features/home/presentation/profile_pages.dart';
 import 'features/home/presentation/settings_page.dart';
 import 'features/upload/presentation/upload_page.dart';
 
@@ -154,6 +155,7 @@ class HomeDashboard extends StatefulWidget {
 class _HomeDashboardState extends State<HomeDashboard> {
   final _galleryKey = GlobalKey<GalleryPageState>();
   final _recentMediaKey = GlobalKey<RecentMediaState>();
+  final _albumsKey = GlobalKey<AlbumsPageState>();
   final _profileKey = GlobalKey<_ProfilePageState>();
   int _selectedIndex = 0;
   bool _isCapturingPhoto = false;
@@ -201,6 +203,9 @@ class _HomeDashboardState extends State<HomeDashboard> {
     } on MissingPluginException {
       if (!mounted) return;
       _showMessage('Camera capture is not available on this device.');
+    } on Exception catch (error) {
+      if (!mounted) return;
+      _showMessage('Could not open the camera: $error');
     } finally {
       if (mounted) setState(() => _isCapturingPhoto = false);
     }
@@ -233,6 +238,15 @@ class _HomeDashboardState extends State<HomeDashboard> {
     } on PlatformException catch (error) {
       if (!mounted) return;
       _showMessage('Could not read the captured photo: ${error.message}');
+    } on Exception catch (error) {
+      if (!mounted) return;
+      _showMessage(
+        'Photo captured, but it could not be uploaded: $error',
+        action: SnackBarAction(
+          label: 'Retry',
+          onPressed: () => _uploadCapturedPhoto(photo),
+        ),
+      );
     } finally {
       if (mounted) setState(() => _isCapturingPhoto = false);
     }
@@ -267,7 +281,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
               ),
             ),
             GalleryPage(key: _galleryKey, mediaApiService: _mediaApiService),
-            AlbumsPage(mediaApiService: _mediaApiService),
+            AlbumsPage(key: _albumsKey, mediaApiService: _mediaApiService),
             _ProfilePage(key: _profileKey, authController: widget.authController, healthRepository: _healthRepository),
           ],
         ),
@@ -317,6 +331,13 @@ class _HomeDashboardState extends State<HomeDashboard> {
         ),
       ),
     );
+  }
+
+  void _createAlbum() {
+    setState(() => _selectedIndex = 2);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _albumsKey.currentState?.createAlbum();
+    });
   }
 
   void _refreshAfterUpload() {
@@ -411,7 +432,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
                       child: _QuickAction(
                         icon: Icons.create_new_folder_outlined,
                         label: 'New album',
-                        onTap: () => setState(() => _selectedIndex = 2),
+                        onTap: _createAlbum,
                       ),
                     ),
                   ],
@@ -485,89 +506,6 @@ class _ProfilePageState extends State<_ProfilePage> {
     }
   }
 
-  Future<void> _showAccountDetails() async {
-    final account = await refreshAccount();
-    if (!mounted) return;
-    if (account == null) {
-      final message = _accountError ?? 'Could not load account information.';
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
-      return;
-    }
-    await showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Account details'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Email'),
-            SelectableText(account.email),
-            const SizedBox(height: 12),
-            const Text('Account ID'),
-            SelectableText(account.id),
-          ],
-        ),
-        actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close'))],
-      ),
-    );
-  }
-
-  Future<void> _showStorageDetails() async {
-    var statusFuture = widget.healthRepository.getHealth();
-    await showDialog<void>(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Server storage'),
-          content: FutureBuilder<BackendHealth>(
-            future: statusFuture,
-            builder: (context, snapshot) {
-              if (snapshot.connectionState == ConnectionState.waiting) {
-                return const SizedBox(height: 64, child: Center(child: CircularProgressIndicator()));
-              }
-              if (snapshot.hasError) {
-                return Text(
-                  snapshot.error is HomeApiException
-                      ? snapshot.error.toString()
-                      : 'Unable to load server storage information.',
-                );
-              }
-              final health = snapshot.data;
-              if (health == null) {
-                return const Text('The server returned no storage information.');
-              }
-              return Text(
-                '${_formatAvailableBytes(health.availableBytes)} available\n'
-                'Database: ${health.databaseStatus}\n'
-                'Storage: ${health.storageStatus}',
-              );
-            },
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => setDialogState(() => statusFuture = widget.healthRepository.getHealth()),
-              child: const Text('Retry'),
-            ),
-            TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close')),
-          ],
-        ),
-      ),
-    );
-  }
-
-  String _formatAvailableBytes(int bytes) {
-    if (bytes < 1024) return '$bytes B';
-    const units = ['KB', 'MB', 'GB', 'TB', 'PB'];
-    var value = bytes.toDouble();
-    var unitIndex = -1;
-    while (value >= 1024 && unitIndex < units.length - 1) {
-      value /= 1024;
-      unitIndex++;
-    }
-    return '${value.toStringAsFixed(1)} ${units[unitIndex]}';
-  }
-
   Future<void> _confirmSignOut() async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -594,27 +532,34 @@ class _ProfilePageState extends State<_ProfilePage> {
     }
   }
 
+  void _pushProfilePage(Widget page) {
+    Navigator.of(context, rootNavigator: true).push<void>(
+      MaterialPageRoute<void>(builder: (context) => page),
+    );
+  }
+
+  void _openAccountDetails() {
+    _pushProfilePage(
+      AccountDetailsPage(authController: widget.authController),
+    );
+  }
+
+  void _openStorageDetails() {
+    _pushProfilePage(
+      ServerStoragePage(healthRepository: widget.healthRepository),
+    );
+  }
+
   void _openNotifications() {
-    Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (context) => const NotificationsPage()));
+    _pushProfilePage(const NotificationsPage());
   }
 
   void _openSettings() {
-    Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (context) => const SettingsPage()));
+    _pushProfilePage(const SettingsPage());
   }
 
-  Future<void> _showHelp() async {
-    await showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Help and support'),
-        content: const Text(
-          'TogetherCloud access is limited to the two locally provisioned '
-          'accounts. If the server is unavailable, start the FastAPI backend '
-          'and check the configured server address in Settings.',
-        ),
-        actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close'))],
-      ),
-    );
+  void _openHelp() {
+    _pushProfilePage(const HelpPage());
   }
 
   @override
@@ -661,13 +606,12 @@ class _ProfilePageState extends State<_ProfilePage> {
           _ProfileOption(
             icon: Icons.person_outline_rounded,
             title: 'Account details',
-            isLoading: _isLoadingAccount,
-            onTap: _isLoadingAccount ? null : _showAccountDetails,
+            onTap: _openAccountDetails,
           ),
-          _ProfileOption(icon: Icons.cloud_outlined, title: 'Server storage', onTap: _showStorageDetails),
+          _ProfileOption(icon: Icons.cloud_outlined, title: 'Server storage', onTap: _openStorageDetails),
           _ProfileOption(icon: Icons.notifications_none_rounded, title: 'Notifications', onTap: _openNotifications),
           _ProfileOption(icon: Icons.settings_outlined, title: 'Settings', onTap: _openSettings),
-          _ProfileOption(icon: Icons.help_outline_rounded, title: 'Help and support', onTap: _showHelp),
+          _ProfileOption(icon: Icons.help_outline_rounded, title: 'Help and support', onTap: _openHelp),
           if (widget.authController != null) ...[
             const SizedBox(height: 20),
             OutlinedButton.icon(
@@ -714,21 +658,17 @@ class _PageScaffold extends StatelessWidget {
 }
 
 class _ProfileOption extends StatelessWidget {
-  const _ProfileOption({required this.icon, required this.title, required this.onTap, this.isLoading = false});
+  const _ProfileOption({required this.icon, required this.title, required this.onTap});
 
   final IconData icon;
   final String title;
   final VoidCallback? onTap;
-  final bool isLoading;
-
   @override
   Widget build(BuildContext context) {
     return ListTile(
       leading: Icon(icon, color: Theme.of(context).colorScheme.primary),
       title: Text(title),
-      trailing: isLoading
-          ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
-          : const Icon(Icons.chevron_right_rounded),
+      trailing: const Icon(Icons.chevron_right_rounded),
       onTap: onTap,
     );
   }

@@ -264,6 +264,7 @@ class GalleryPageState extends State<GalleryPage> {
                                   builder: (context) => MediaViewerPage(
                                     mediaApiService: widget.mediaApiService,
                                     item: item,
+                                    items: _media,
                                   ),
                                 ),
                               );

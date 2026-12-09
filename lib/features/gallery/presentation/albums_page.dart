@@ -280,9 +280,7 @@ class _AlbumNameDialogState extends State<_AlbumNameDialog> {
           labelText: 'Album name',
           errorText: _error,
         ),
-        onChanged: (_) {
-          if (_error != null) setState(() => _error = null);
-        },
+        onChanged: (_) => setState(() => _error = null),
         onSubmitted: (_) => _save(),
       ),
       actions: [
@@ -291,7 +289,7 @@ class _AlbumNameDialogState extends State<_AlbumNameDialog> {
           child: const Text('Cancel'),
         ),
         FilledButton(
-          onPressed: _controller.text.trim().isEmpty ? null : _save,
+          onPressed: _save,
           child: const Text('Save'),
         ),
       ],

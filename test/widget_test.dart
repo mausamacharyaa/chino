@@ -76,6 +76,18 @@ void main() {
   });
 
   testWidgets('Profile actions load real account and settings information', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    String? copiedAddress;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData' && call.arguments is Map) {
+        copiedAddress = (call.arguments as Map)['text'] as String?;
+      }
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
     await tester.pumpWidget(_testApp());
     await tester.pumpAndSettle();
     await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Profile')));
@@ -99,19 +111,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('No notifications yet'), findsOneWidget);
     expect(find.text('TogetherCloud notifications are not available yet.'), findsOneWidget);
-    await tester.pageBack();
+    await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
 
-    await tester.ensureVisible(find.text('Settings'));
+    await tester.scrollUntilVisible(find.text('Settings'), 200, scrollable: find.byType(Scrollable).last);
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
     expect(find.text('Server address'), findsOneWidget);
     await tester.tap(find.byTooltip('Copy server address'));
     await tester.pumpAndSettle();
     expect(find.text('Server address copied.'), findsOneWidget);
-    await tester.pageBack();
+    expect(copiedAddress, isNotNull);
+    await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
 
+    await tester.scrollUntilVisible(find.text('Help and support'), 200, scrollable: find.byType(Scrollable).last);
     await tester.tap(find.text('Help and support'));
     await tester.pumpAndSettle();
     expect(
@@ -131,7 +145,7 @@ void main() {
     await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Profile')));
     await tester.pumpAndSettle();
 
-    await tester.ensureVisible(find.text('Sign out'));
+    await tester.scrollUntilVisible(find.text('Sign out'), 200, scrollable: find.byType(Scrollable).last);
     await tester.tap(find.text('Sign out'));
     await tester.pumpAndSettle();
     expect(find.text('Sign out?'), findsOneWidget);
@@ -168,9 +182,10 @@ void main() {
     await tester.enterText(find.byType(TextField).last, 'Weekend');
     await tester.tap(find.widgetWithText(FilledButton, 'Save').last);
     await tester.pumpAndSettle();
+    expect(find.text('Create album'), findsNothing);
+    expect(find.byType(TextField), findsNothing);
     expect(find.text('Weekend'), findsOneWidget);
 
-    await tester.ensureVisible(find.text('Weekend'));
     await tester.tap(find.text('Weekend'));
     await tester.pumpAndSettle();
     expect(find.text('This album is empty'), findsOneWidget);

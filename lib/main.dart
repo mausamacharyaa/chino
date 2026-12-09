@@ -12,12 +12,7 @@ void main() {
 }
 
 class MyApp extends StatelessWidget {
-  const MyApp({
-    super.key,
-    this.healthRepository,
-    this.mediaApiService,
-    this.mediaPicker,
-  });
+  const MyApp({super.key, this.healthRepository, this.mediaApiService, this.mediaPicker});
 
   final HomeRepository? healthRepository;
   final MediaApiService? mediaApiService;
@@ -44,12 +39,7 @@ class MyApp extends StatelessWidget {
           outlineVariant: Color(0xFFE5E8EF),
         ),
         scaffoldBackgroundColor: Colors.white,
-        textTheme: const TextTheme(
-          headlineMedium: TextStyle(
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.5,
-          ),
-        ),
+        textTheme: const TextTheme(headlineMedium: TextStyle(fontWeight: FontWeight.w700, letterSpacing: -0.5)),
       ),
       home: HomeDashboard(
         healthRepository: healthRepository,
@@ -61,12 +51,7 @@ class MyApp extends StatelessWidget {
 }
 
 class HomeDashboard extends StatefulWidget {
-  const HomeDashboard({
-    super.key,
-    this.healthRepository,
-    this.mediaApiService,
-    this.mediaPicker,
-  });
+  const HomeDashboard({super.key, this.healthRepository, this.mediaApiService, this.mediaPicker});
 
   final HomeRepository? healthRepository;
   final MediaApiService? mediaApiService;
@@ -86,8 +71,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
   @override
   void initState() {
     super.initState();
-    _healthRepository =
-        widget.healthRepository ?? ApiHomeRepository(HomeApiService());
+    _healthRepository = widget.healthRepository ?? ApiHomeRepository(HomeApiService());
     _mediaApiService = widget.mediaApiService ?? MediaApiService();
     _healthFuture = _healthRepository.getHealth();
   }
@@ -136,11 +120,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
           setState(() => _selectedIndex = index);
         },
         destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home_rounded),
-            label: 'Home',
-          ),
+          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: 'Home'),
           NavigationDestination(
             icon: Icon(Icons.grid_view_outlined),
             selectedIcon: Icon(Icons.grid_view_rounded),
@@ -201,15 +181,12 @@ class _HomeDashboardState extends State<HomeDashboard> {
                     children: [
                       Text(
                         'TogetherCloud',
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(fontWeight: FontWeight.w800),
+                        style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
                       ),
                       const SizedBox(height: 4),
                       Text(
                         'Your personal cloud storage',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                        ),
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: colorScheme.onSurfaceVariant),
                       ),
                     ],
                   ),
@@ -225,10 +202,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
                   backgroundColor: colorScheme.secondary,
                   child: const Text(
                     'A',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w700,
-                    ),
+                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
                   ),
                 ),
               ],
@@ -241,33 +215,19 @@ class _HomeDashboardState extends State<HomeDashboard> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'Good morning',
-                  style: Theme.of(context).textTheme.headlineMedium,
-                ),
+                Text('Good morning', style: Theme.of(context).textTheme.headlineMedium),
                 const SizedBox(height: 18),
-                _StorageCard(
-                  health: health,
-                  isLoading: isLoading,
-                  error: error,
-                  onRetry: _retryHealth,
-                ),
+                _StorageCard(health: health, isLoading: isLoading, error: error, onRetry: _retryHealth),
                 const SizedBox(height: 24),
                 Text(
                   'Quick actions',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 12),
                 Row(
                   children: [
                     Expanded(
-                      child: _QuickAction(
-                        icon: Icons.upload_rounded,
-                        label: 'Upload',
-                        onTap: _openUpload,
-                      ),
+                      child: _QuickAction(icon: Icons.upload_rounded, label: 'Upload', onTap: _openUpload),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
@@ -293,14 +253,10 @@ class _HomeDashboardState extends State<HomeDashboard> {
                     Expanded(
                       child: Text(
                         'Recent',
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(fontWeight: FontWeight.w700),
+                        style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
                       ),
                     ),
-                    TextButton(
-                      onPressed: () => setState(() => _selectedIndex = 1),
-                      child: const Text('View all'),
-                    ),
+                    TextButton(onPressed: () => setState(() => _selectedIndex = 1), child: const Text('View all')),
                   ],
                 ),
               ],
@@ -356,47 +312,22 @@ class _ProfilePage extends StatelessWidget {
           CircleAvatar(
             radius: 42,
             backgroundColor: colorScheme.secondary,
-            child: const Icon(
-              Icons.person_outline_rounded,
-              color: Colors.white,
-              size: 38,
-            ),
+            child: const Icon(Icons.person_outline_rounded, color: Colors.white, size: 38),
           ),
           const SizedBox(height: 14),
-          Text(
-            'Your account',
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
+          Text('Your account', textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 4),
           Text(
             'Account details will appear here when sign-in is available.',
             textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: colorScheme.onSurfaceVariant,
-            ),
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: colorScheme.onSurfaceVariant),
           ),
           const SizedBox(height: 28),
-          const _ProfileOption(
-            icon: Icons.person_outline_rounded,
-            title: 'Account details',
-          ),
-          const _ProfileOption(
-            icon: Icons.cloud_outlined,
-            title: 'Storage and plan',
-          ),
-          const _ProfileOption(
-            icon: Icons.notifications_none_rounded,
-            title: 'Notifications',
-          ),
-          const _ProfileOption(
-            icon: Icons.settings_outlined,
-            title: 'Settings',
-          ),
-          const _ProfileOption(
-            icon: Icons.help_outline_rounded,
-            title: 'Help and support',
-          ),
+          const _ProfileOption(icon: Icons.person_outline_rounded, title: 'Account details'),
+          const _ProfileOption(icon: Icons.cloud_outlined, title: 'Storage and plan'),
+          const _ProfileOption(icon: Icons.notifications_none_rounded, title: 'Notifications'),
+          const _ProfileOption(icon: Icons.settings_outlined, title: 'Settings'),
+          const _ProfileOption(icon: Icons.help_outline_rounded, title: 'Help and support'),
         ],
       ),
     );
@@ -404,11 +335,7 @@ class _ProfilePage extends StatelessWidget {
 }
 
 class _EmptyState extends StatelessWidget {
-  const _EmptyState({
-    required this.icon,
-    required this.title,
-    required this.message,
-  });
+  const _EmptyState({required this.icon, required this.title, required this.message});
 
   final IconData icon;
   final String title;
@@ -429,17 +356,13 @@ class _EmptyState extends StatelessWidget {
             Text(
               title,
               textAlign: TextAlign.center,
-              style: Theme.of(
-                context,
-              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 6),
             Text(
               message,
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: colorScheme.onSurfaceVariant,
-              ),
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: colorScheme.onSurfaceVariant),
             ),
           ],
         ),
@@ -449,11 +372,7 @@ class _EmptyState extends StatelessWidget {
 }
 
 class _PageScaffold extends StatelessWidget {
-  const _PageScaffold({
-    required this.title,
-    required this.subtitle,
-    required this.child,
-  });
+  const _PageScaffold({required this.title, required this.subtitle, required this.child});
 
   final String title;
   final String subtitle;
@@ -499,12 +418,7 @@ class _ProfileOption extends StatelessWidget {
 }
 
 class _StorageCard extends StatelessWidget {
-  const _StorageCard({
-    required this.health,
-    required this.isLoading,
-    required this.error,
-    required this.onRetry,
-  });
+  const _StorageCard({required this.health, required this.isLoading, required this.error, required this.onRetry});
 
   final BackendHealth? health;
   final bool isLoading;
@@ -517,10 +431,7 @@ class _StorageCard extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: colorScheme.primary,
-        borderRadius: BorderRadius.circular(20),
-      ),
+      decoration: BoxDecoration(color: colorScheme.primary, borderRadius: BorderRadius.circular(20)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -529,10 +440,9 @@ class _StorageCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   'Cloud storage',
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    color: colorScheme.onPrimary,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleSmall?.copyWith(color: colorScheme.onPrimary, fontWeight: FontWeight.w700),
                 ),
               ),
               Icon(Icons.cloud_outlined, color: colorScheme.onPrimary),
@@ -542,9 +452,7 @@ class _StorageCard extends StatelessWidget {
           if (isLoading) ...[
             Text(
               'Checking server storage…',
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(color: colorScheme.onPrimary),
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: colorScheme.onPrimary),
             ),
             const SizedBox(height: 12),
             LinearProgressIndicator(
@@ -555,57 +463,41 @@ class _StorageCard extends StatelessWidget {
           ] else if (error != null) ...[
             Text(
               'Storage information unavailable',
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                color: colorScheme.onPrimary,
-                fontWeight: FontWeight.w700,
-              ),
+              style: Theme.of(
+                context,
+              ).textTheme.titleSmall?.copyWith(color: colorScheme.onPrimary, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 4),
             Text(
-              error is HomeApiException
-                  ? error.toString()
-                  : 'Unable to load server storage information.',
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: colorScheme.onPrimary),
+              error is HomeApiException ? error.toString() : 'Unable to load server storage information.',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: colorScheme.onPrimary),
             ),
             TextButton.icon(
               onPressed: onRetry,
-              style: TextButton.styleFrom(
-                foregroundColor: colorScheme.onPrimary,
-              ),
+              style: TextButton.styleFrom(foregroundColor: colorScheme.onPrimary),
               icon: const Icon(Icons.refresh_rounded),
               label: const Text('Retry'),
             ),
           ] else if (health != null) ...[
             Text(
               _formatAvailableBytes(health!.availableBytes),
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                color: colorScheme.onPrimary,
-                fontWeight: FontWeight.w800,
-              ),
+              style: Theme.of(
+                context,
+              ).textTheme.headlineSmall?.copyWith(color: colorScheme.onPrimary, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 2),
             Text(
               'available on your server',
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: colorScheme.onPrimary),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: colorScheme.onPrimary),
             ),
             const SizedBox(height: 12),
             Row(
               children: [
-                Icon(
-                  Icons.check_circle_outline_rounded,
-                  size: 16,
-                  color: colorScheme.onPrimary,
-                ),
+                Icon(Icons.check_circle_outline_rounded, size: 16, color: colorScheme.onPrimary),
                 const SizedBox(width: 6),
                 Text(
                   'Server, database and storage connected',
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: colorScheme.onPrimary,
-                  ),
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(color: colorScheme.onPrimary),
                 ),
               ],
             ),
@@ -630,11 +522,7 @@ class _StorageCard extends StatelessWidget {
 }
 
 class _QuickAction extends StatelessWidget {
-  const _QuickAction({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
+  const _QuickAction({required this.icon, required this.label, required this.onTap});
 
   final IconData icon;
   final String label;
@@ -664,9 +552,7 @@ class _QuickAction extends StatelessWidget {
               Text(
                 label,
                 textAlign: TextAlign.center,
-                style: Theme.of(
-                  context,
-                ).textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w700),
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w700),
               ),
             ],
           ),

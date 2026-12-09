@@ -7,42 +7,51 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('uploads a selected file as multipart data and parses metadata', () async {
-    final png = Uint8List.fromList(<int>[137, 80, 78, 71, 13, 10, 26, 10]);
-    final adapter = _StubAdapter((options, requestStream) async {
-      expect(options.method, 'POST');
-      expect(options.path, '/media/upload');
-      expect(options.headers[Headers.contentTypeHeader], startsWith('multipart/form-data'));
+  test(
+    'uploads a selected file as multipart data and parses metadata',
+    () async {
+      final png = Uint8List.fromList(<int>[137, 80, 78, 71, 13, 10, 26, 10]);
+      final adapter = _StubAdapter((options, requestStream) async {
+        expect(options.method, 'POST');
+        expect(options.path, '/media/upload');
+        expect(
+          options.headers[Headers.contentTypeHeader],
+          startsWith('multipart/form-data'),
+        );
 
-      final body = BytesBuilder();
-      await for (final chunk in requestStream!) {
-        body.add(chunk);
-      }
-      final multipartBody = utf8.decode(body.takeBytes(), allowMalformed: true);
-      expect(multipartBody, contains('filename="sample.png"'));
-      expect(multipartBody, contains('name="file"'));
+        final body = BytesBuilder();
+        await for (final chunk in requestStream!) {
+          body.add(chunk);
+        }
+        final multipartBody = utf8.decode(
+          body.takeBytes(),
+          allowMalformed: true,
+        );
+        expect(multipartBody, contains('filename="sample.png"'));
+        expect(multipartBody, contains('name="file"'));
 
-      return ResponseBody.fromString(
-        '{"id":"0123456789abcdef0123456789abcdef","filename":"sample.png",'
-        '"media_type":"image","content_type":"image/png","size_bytes":8,'
-        '"created_at":"2026-12-09T00:00:00"}',
-        201,
-        headers: {
-          Headers.contentTypeHeader: ['application/json'],
-        },
-      );
-    });
-    final dio = Dio(BaseOptions(baseUrl: 'http://test.local'))
-      ..httpClientAdapter = adapter;
+        return ResponseBody.fromString(
+          '{"id":"0123456789abcdef0123456789abcdef","filename":"sample.png",'
+          '"media_type":"image","content_type":"image/png","size_bytes":8,'
+          '"created_at":"2026-12-09T00:00:00"}',
+          201,
+          headers: {
+            Headers.contentTypeHeader: ['application/json'],
+          },
+        );
+      });
+      final dio = Dio(BaseOptions(baseUrl: 'http://test.local'))
+        ..httpClientAdapter = adapter;
 
-    final uploaded = await MediaApiService(dio: dio).uploadFile(
-      _TestPlatformFile('sample.png', png),
-    );
+      final uploaded = await MediaApiService(
+        dio: dio,
+      ).uploadFile(_TestPlatformFile('sample.png', png));
 
-    expect(uploaded.filename, 'sample.png');
-    expect(uploaded.mediaType, 'image');
-    expect(uploaded.sizeBytes, 8);
-  });
+      expect(uploaded.filename, 'sample.png');
+      expect(uploaded.mediaType, 'image');
+      expect(uploaded.sizeBytes, 8);
+    },
+  );
 }
 
 class _StubAdapter implements HttpClientAdapter {

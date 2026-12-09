@@ -38,6 +38,28 @@ void main() {
     expect(find.text('No recent media'), findsOneWidget);
   });
 
+  testWidgets('New users can register before opening the private app', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      _testApp(authController: _FakeAuthController(isAuthenticated: false)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Sign in to TogetherCloud'), findsOneWidget);
+
+    await tester.tap(find.text('New to TogetherCloud? Create an account'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).first, 'new@example.com');
+    await tester.enterText(
+      find.byType(TextFormField).last,
+      'a-strong-password-123',
+    );
+    await tester.tap(find.text('Create account'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Good morning'), findsOneWidget);
+  });
+
   testWidgets('Gallery, Albums, and Profile open without a popup', (WidgetTester tester) async {
     await tester.pumpWidget(_testApp());
     await tester.pumpAndSettle();
@@ -157,6 +179,27 @@ void main() {
     expect(find.text('No media yet'), findsOneWidget);
   });
 
+  testWidgets('Gallery can download the original file', (
+    WidgetTester tester,
+  ) async {
+    final mediaApi = _FakeMediaApiService()
+      ..items.add(
+        _mediaItem(id: '3'.padLeft(32, '0'), filename: 'original.png'),
+      );
+    await tester.pumpWidget(_testApp(mediaApiService: mediaApi));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.grid_view_outlined));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Media actions'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Download original'));
+    await tester.pumpAndSettle();
+
+    expect(mediaApi.downloadedIds, ['3'.padLeft(32, '0')]);
+    expect(find.text('Saved original.png'), findsOneWidget);
+  });
+
   testWidgets('Tapping a photo opens the authenticated full-screen viewer', (WidgetTester tester) async {
     final mediaApi = _FakeMediaApiService()
       ..dio.options.headers['Authorization'] = 'Bearer test-token'
@@ -184,21 +227,27 @@ MediaItem _mediaItem({required String id, required String filename}) => MediaIte
   createdAt: DateTime.utc(2025),
 );
 
-Widget _testApp({MediaApiService? mediaApiService, MediaPicker? mediaPicker}) {
+Widget _testApp({
+  MediaApiService? mediaApiService,
+  MediaPicker? mediaPicker,
+  AuthController? authController,
+}) {
   return MyApp(
     healthRepository: const _FakeHomeRepository(),
     mediaApiService: mediaApiService ?? _FakeMediaApiService(),
     mediaPicker: mediaPicker,
-    authController: _FakeAuthController(),
+    authController: authController ?? _FakeAuthController(),
   );
 }
 
 class _FakeAuthController extends ChangeNotifier implements AuthController {
+  _FakeAuthController({this.isAuthenticated = true});
+
   @override
   final Dio dio = Dio(BaseOptions(baseUrl: 'http://test.local'));
 
   @override
-  bool isAuthenticated = true;
+  bool isAuthenticated;
 
   @override
   String? email;
@@ -236,6 +285,7 @@ class _FakeMediaApiService extends MediaApiService {
   final List<String> uploadedFilenames = [];
   final List<int> requestedOffsets = [];
   final List<String> deletedIds = [];
+  final List<String> downloadedIds = [];
   final List<MediaItem> items = [];
 
   @override
@@ -248,6 +298,12 @@ class _FakeMediaApiService extends MediaApiService {
   Future<void> deleteMedia(String mediaId) async {
     deletedIds.add(mediaId);
     items.removeWhere((item) => item.id == mediaId);
+  }
+
+  @override
+  Future<Uri?> downloadMedia(MediaItem item) async {
+    downloadedIds.add(item.id);
+    return Uri.file(item.filename);
   }
 
   @override

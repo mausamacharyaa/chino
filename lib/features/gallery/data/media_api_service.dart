@@ -1,6 +1,6 @@
-import 'dart:io';
-
 import 'package:dio/dio.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/services.dart';
 
 import '../../../core/network/api_client.dart';
 import 'media_item.dart';
@@ -50,13 +50,20 @@ class MediaApiService {
   }
 
   Future<MediaItem> uploadFile(
-    String path, {
-    required String filename,
+    PlatformFile file, {
     ProgressCallback? onSendProgress,
   }) async {
     try {
+      final length = await file.length();
+      if (length == null) {
+        throw const MediaApiException('Could not read the selected file.');
+      }
       final formData = FormData.fromMap({
-        'file': await MultipartFile.fromFile(path, filename: filename),
+        'file': MultipartFile.fromStream(
+          file.readAsByteStream,
+          length,
+          filename: file.name,
+        ),
       });
       final response = await _dio.post<Map<String, dynamic>>(
         '/media/upload',
@@ -83,7 +90,7 @@ class MediaApiService {
       throw const MediaApiException(
         'The server returned invalid upload information.',
       );
-    } on FileSystemException catch (error) {
+    } on PlatformException catch (error) {
       throw MediaApiException(
         'Could not read the selected file: ${error.message}',
       );

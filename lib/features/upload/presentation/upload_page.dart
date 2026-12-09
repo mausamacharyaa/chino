@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -48,13 +47,9 @@ class _UploadPageState extends State<UploadPage> {
           await (widget.mediaPicker ??
               () => FilePicker.pickFiles(type: FileType.media))();
       if (!mounted || result.isEmpty) return;
-      final selected = result.where((file) => file.path != null).toList();
       setState(() {
-        _files.addAll(selected.map(_SelectedMedia.new));
+        _files.addAll(result.map(_SelectedMedia.new));
       });
-      if (selected.length != result.length) {
-        _showMessage('Some selected files are not available to upload.');
-      }
     } on PlatformException catch (error) {
       _showMessage(
         'Could not open the media picker: ${error.message ?? 'unknown error'}',
@@ -85,8 +80,7 @@ class _UploadPageState extends State<UploadPage> {
     });
     try {
       final uploaded = await widget.mediaApiService.uploadFile(
-        file.file.path!,
-        filename: file.file.name,
+        file.file,
         onSendProgress: (sent, total) {
           if (mounted) {
             setState(() {
@@ -107,7 +101,7 @@ class _UploadPageState extends State<UploadPage> {
       _showMessage('Uploaded ${file.file.name}.');
     } on MediaApiException catch (error) {
       _markFailed(file, error.message);
-    } on FileSystemException catch (error) {
+    } on PlatformException catch (error) {
       _markFailed(file, 'Could not read the selected file: ${error.message}');
     }
   }

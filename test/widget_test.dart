@@ -156,8 +156,7 @@ class _FakeMediaApiService extends MediaApiService {
 
   @override
   Future<MediaItem> uploadFile(
-    String path, {
-    required String filename,
+    PlatformFile file, {
     ProgressCallback? onSendProgress,
   }) async {
     if (failuresRemaining > 0) {
@@ -166,6 +165,7 @@ class _FakeMediaApiService extends MediaApiService {
     }
 
     onSendProgress?.call(12, 12);
+    final filename = file.name;
     uploadedFilenames.add(filename);
     final item = MediaItem(
       id: uploadedFilenames.length.toString().padLeft(32, '0'),
